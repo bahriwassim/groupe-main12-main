@@ -57,24 +57,24 @@ const statusProgress: Record<string, number> = {
 const ProductItem = memo(({ item }: { 
   item: { 
     id: string; 
-    productName: string; 
+    productName?: string; 
     productId: string; 
     notes?: string; 
-    quantity: number; 
-    unit: string; 
+    quantity?: number; 
+    unit?: string; 
   } 
 }) => (
   <div className="flex items-center gap-3 p-2 border rounded-lg">
     <div className="flex-1 min-w-0">
-      <h5 className="font-medium text-sm truncate">{item.productName}</h5>
+      <h5 className="font-medium text-sm truncate">{item.productName || 'Produit'}</h5>
       <p className="text-xs text-muted-foreground">ID: {item.productId}</p>
       {item.notes && (
         <p className="text-xs text-muted-foreground italic truncate">{item.notes}</p>
       )}
     </div>
     <div className="text-right">
-      <div className="text-lg font-bold text-primary">{item.quantity}</div>
-      <div className="text-xs text-muted-foreground">{item.unit}</div>
+      <div className="text-lg font-bold text-primary">{item.quantity ?? 0}</div>
+      <div className="text-xs text-muted-foreground">{item.unit || ''}</div>
     </div>
   </div>
 ));
@@ -96,7 +96,7 @@ export const ProductionOrderCard = memo(function ProductionOrderCard({ order }: 
   }, [order.status]);
 
   const totalUnits = useMemo(() => {
-    return order.items.reduce((sum, item) => sum + item.quantity, 0);
+    return order.items.reduce((sum, item) => sum + (item.quantity ?? 0), 0);
   }, [order.items]);
 
   const bcOrigins = useMemo(() => {
@@ -121,9 +121,9 @@ export const ProductionOrderCard = memo(function ProductionOrderCard({ order }: 
   return (
     <Card className="hover:shadow-md transition-shadow duration-150">
       <CardHeader className="pb-3">
-        <div className="flex items-start justify-between gap-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex-1 min-w-0">
-            <CardTitle className="text-lg flex items-center gap-2">
+            <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
               {statusInfo.icon && <statusInfo.icon className="h-4 w-4 flex-shrink-0" />}
               <span className="truncate">{order.orderNumber}</span>
             </CardTitle>
@@ -140,7 +140,7 @@ export const ProductionOrderCard = memo(function ProductionOrderCard({ order }: 
               </div>
             )}
           </div>
-          <div className="flex flex-col items-end gap-2 flex-shrink-0">
+          <div className="flex flex-wrap items-center gap-2 sm:flex-col sm:items-end sm:flex-shrink-0">
             <Badge className={`${priorityInfo.color} whitespace-nowrap`}>
               Priorité {priorityInfo.label}
             </Badge>
@@ -177,7 +177,7 @@ export const ProductionOrderCard = memo(function ProductionOrderCard({ order }: 
         </div>
 
         {/* Informations supplémentaires */}
-        <div className="mt-4 pt-4 border-t grid grid-cols-2 gap-4 text-xs text-muted-foreground">
+        <div className="mt-4 grid grid-cols-1 gap-3 border-t pt-4 text-xs text-muted-foreground sm:grid-cols-2 sm:gap-4">
           <div className="flex items-center gap-1">
             <Calendar className="h-3 w-3 flex-shrink-0" />
             <span className="truncate">

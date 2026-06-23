@@ -13,13 +13,16 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import { Search, X } from 'lucide-react';
-import { getOrders, getClients } from '@/lib/supabase-service';
+import { Search, X, CheckCircle2, Loader2 } from 'lucide-react';
+import { getOrders, getClients, updateOrderStatus } from '@/lib/supabase-service';
 import type { OrderStatus, Order, Client } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
 import { format } from 'date-fns';
 import { Preloader, usePreloader } from '@/components/preloader';
+import { useRole } from '@/hooks/use-role';
+import { useAuth } from '@/hooks/use-auth';
+import { useToast } from '@/hooks/use-toast';
 
 // Map DB codes -> UI labels
 const dbToLabel: Record<string, string> = {
@@ -67,6 +70,8 @@ const getPaymentTypeLabel = (type?: string) => {
   }
 };
 
+const archivedStatuses = new Set(['livre']);
+
 interface OrderListProps {
   initialOrders?: Order[];
   initialClients?: Client[];
@@ -75,11 +80,17 @@ interface OrderListProps {
 const OrderRow = memo(({
   order,
   getClientName,
-  router
+  router,
+  role,
+  isValidating,
+  onAdminValidate
 }: {
   order: Order;
   getClientName: (id: string) => string;
   router: any;
+  role: string;
+  isValidating: boolean;
+  onAdminValidate: (order: Order) => void;
 }) => (
   <TableRow className="cursor-pointer" onClick={() => router.push(`/orders/${order.id}`)}>
     <TableCell className="font-medium">{order.orderNumber}</TableCell>
@@ -120,6 +131,30 @@ const OrderRow = memo(({
       </Badge>
     </TableCell>
     <TableCell className="text-right">{order.total.toFixed(2)} TND</TableCell>
+    {role === 'Admin' && (
+      <TableCell className="text-right">
+        {(order.status === 'en_attente' || order.status === 'Saisi') ? (
+          <Button
+            size="sm"
+            className="bg-green-600 hover:bg-green-700"
+            disabled={isValidating}
+            onClick={(event) => {
+              event.stopPropagation();
+              onAdminValidate(order);
+            }}
+          >
+            {isValidating ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <CheckCircle2 className="mr-2 h-4 w-4" />
+            )}
+            Valider
+          </Button>
+        ) : (
+          <span className="text-xs text-muted-foreground">-</span>
+        )}
+      </TableCell>
+    )}
   </TableRow>
 ));
 OrderRow.displayName = 'OrderRow';
@@ -127,11 +162,17 @@ OrderRow.displayName = 'OrderRow';
 const MobileOrderCard = memo(({
   order,
   getClientName,
-  router
+  router,
+  role,
+  isValidating,
+  onAdminValidate
 }: {
   order: Order;
   getClientName: (id: string) => string;
   router: any;
+  role: string;
+  isValidating: boolean;
+  onAdminValidate: (order: Order) => void;
 }) => (
   <div
     className="bg-card border rounded-lg p-4 hover:bg-accent/50 active:bg-accent transition-colors cursor-pointer"
@@ -191,13 +232,31 @@ const MobileOrderCard = memo(({
         </div>
       </div>
     </div>
-    <div className="flex justify-center mt-4 pt-3 border-t">
+    <div className="flex justify-between mt-4 pt-3 border-t gap-2">
       <div className="text-xs text-muted-foreground flex items-center">
         Toucher pour voir les détails
         <svg className="ml-2 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
         </svg>
       </div>
+      {role === 'Admin' && (order.status === 'en_attente' || order.status === 'Saisi') && (
+        <Button
+          size="sm"
+          className="bg-green-600 hover:bg-green-700"
+          disabled={isValidating}
+          onClick={(event) => {
+            event.stopPropagation();
+            onAdminValidate(order);
+          }}
+        >
+          {isValidating ? (
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          ) : (
+            <CheckCircle2 className="mr-2 h-4 w-4" />
+          )}
+          Valider
+        </Button>
+      )}
     </div>
   </div>
 ));
@@ -205,11 +264,15 @@ MobileOrderCard.displayName = 'MobileOrderCard';
 
 export default function OrderList({ initialOrders = [], initialClients = [] }: OrderListProps) {
   const router = useRouter();
+  const { role } = useRole();
+  const { user } = useAuth();
+  const { toast } = useToast();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<OrderStatus | 'all'>('all');
   const [ordersList, setOrdersList] = useState<Order[]>(initialOrders);
   const [clientsList, setClientsList] = useState<Client[]>(initialClients);
   const [loading, setLoading] = useState(initialOrders.length === 0);
+  const [validatingOrderId, setValidatingOrderId] = useState<string | null>(null);
   const { progress, completeLoading } = usePreloader(loading);
 
   // Pagination
@@ -313,12 +376,22 @@ export default function OrderList({ initialOrders = [], initialClients = [] }: O
     });
   }, [searchTerm, statusFilter, dateFilter, startDate, endDate, ordersList, clientsList]);
 
+  const archivedOrders = useMemo(
+    () => filteredOrders.filter((order) => archivedStatuses.has(order.status)),
+    [filteredOrders]
+  );
+
+  const activeOrders = useMemo(
+    () => filteredOrders.filter((order) => !archivedStatuses.has(order.status)),
+    [filteredOrders]
+  );
+
   // Pagination logic
-  const totalPages = Math.ceil(filteredOrders.length / itemsPerPage);
+  const totalPages = Math.max(1, Math.ceil(activeOrders.length / itemsPerPage));
   const paginatedOrders = useMemo(() => {
     const startIndex = (currentPage - 1) * itemsPerPage;
-    return filteredOrders.slice(startIndex, startIndex + itemsPerPage);
-  }, [filteredOrders, currentPage, itemsPerPage]);
+    return activeOrders.slice(startIndex, startIndex + itemsPerPage);
+  }, [activeOrders, currentPage, itemsPerPage]);
 
   // Reset to first page when filters change
   useEffect(() => {
@@ -331,6 +404,52 @@ export default function OrderList({ initialOrders = [], initialClients = [] }: O
     setDateFilter('all');
     setStartDate('');
     setEndDate('');
+  };
+
+  const handleAdminValidate = async (order: Order) => {
+    if (role !== 'Admin') return;
+
+    const confirmed = window.confirm(
+      `Valider la commande ${order.orderNumber} par l'admin ?\n\nTant qu'elle est en Saisi, aucun OF ni modification ne doivent etre autorises.`
+    );
+
+    if (!confirmed) return;
+
+    setValidatingOrderId(order.id);
+    try {
+      const changedBy = user?.name || user?.email || 'Admin inconnu';
+      const success = await updateOrderStatus(
+        order.id,
+        'valide_admin',
+        'Validation admin depuis la liste des commandes',
+        changedBy
+      );
+
+      if (!success) {
+        toast({
+          title: 'Erreur',
+          description: 'Impossible de valider cette commande.',
+          variant: 'destructive'
+        });
+        return;
+      }
+
+      const ordersData = await getOrders();
+      setOrdersList(ordersData);
+      toast({
+        title: 'Commande validée',
+        description: `${order.orderNumber} est maintenant validée par l'admin.`
+      });
+    } catch (error) {
+      console.error('Erreur validation admin:', error);
+      toast({
+        title: 'Erreur',
+        description: 'La validation admin a échoué.',
+        variant: 'destructive'
+      });
+    } finally {
+      setValidatingOrderId(null);
+    }
   };
 
   return (
@@ -430,6 +549,7 @@ export default function OrderList({ initialOrders = [], initialClients = [] }: O
           {/* Résultats de recherche */}
           <div className="text-sm text-muted-foreground px-4">
             {filteredOrders.length} bon{filteredOrders.length > 1 ? 's' : ''} de commande{filteredOrders.length > 1 ? 's' : ''} trouvé{filteredOrders.length > 1 ? 's' : ''}
+            {filteredOrders.length > 0 && ` (${activeOrders.length} actif${activeOrders.length > 1 ? 's' : ''}, ${archivedOrders.length} archivé${archivedOrders.length > 1 ? 's' : ''})`}
             {searchTerm && ` pour "${searchTerm}"`}
             {statusFilter !== 'all' && ` avec le statut "${statusFilter}"`}
             {dateFilter !== 'all' && (
@@ -453,6 +573,7 @@ export default function OrderList({ initialOrders = [], initialClients = [] }: O
                     <TableHead>Type Paiement</TableHead>
                     <TableHead>Facture</TableHead>
                     <TableHead className="text-right">Total (TND)</TableHead>
+                    {role === 'Admin' && <TableHead className="text-right">Action admin</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -462,11 +583,14 @@ export default function OrderList({ initialOrders = [], initialClients = [] }: O
                       order={order}
                       getClientName={getClientName}
                       router={router}
+                      role={role}
+                      isValidating={validatingOrderId === order.id}
+                      onAdminValidate={handleAdminValidate}
                     />
                   ))}
-                  {paginatedOrders.length === 0 && filteredOrders.length === 0 && (
+                  {paginatedOrders.length === 0 && activeOrders.length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                      <TableCell colSpan={role === 'Admin' ? 8 : 7} className="text-center py-8 text-muted-foreground">
                         {searchTerm || statusFilter !== 'all'
                           ? "Aucun bon de commande ne correspond à vos critères de recherche."
                           : "Aucun bon de commande trouvé."
@@ -491,13 +615,16 @@ export default function OrderList({ initialOrders = [], initialClients = [] }: O
                       order={order}
                       getClientName={getClientName}
                       router={router}
+                      role={role}
+                      isValidating={validatingOrderId === order.id}
+                      onAdminValidate={handleAdminValidate}
                     />
                   ))}
                 </div>
               ) : (
                 <div className="p-8 text-center">
                   <div className="text-muted-foreground mb-2">
-                    Aucun bon de commande trouvé
+                    Aucun bon de commande actif trouve
                   </div>
                   <Button
                     variant="outline"
@@ -512,12 +639,67 @@ export default function OrderList({ initialOrders = [], initialClients = [] }: O
             </div>
           </div>
 
+          {archivedOrders.length > 0 && (
+            <div className="rounded-lg overflow-hidden bg-card border border-dashed">
+              <div className="px-4 py-3 border-b bg-muted/30">
+                <h3 className="text-sm font-semibold">Commandes archivees apres livraison</h3>
+                <p className="text-xs text-muted-foreground">
+                  Les commandes livrees restent consultables ici avec leur historique.
+                </p>
+              </div>
+
+              <div className="hidden sm:block overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>N° BC</TableHead>
+                      <TableHead>Client</TableHead>
+                      <TableHead>Date et Heure Livraison</TableHead>
+                      <TableHead>Statut</TableHead>
+                      <TableHead>Type Paiement</TableHead>
+                      <TableHead>Facture</TableHead>
+                      <TableHead className="text-right">Total (TND)</TableHead>
+                      {role === 'Admin' && <TableHead className="text-right">Action admin</TableHead>}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {archivedOrders.map((order) => (
+                      <OrderRow
+                        key={`archived-${order.id}`}
+                        order={order}
+                        getClientName={getClientName}
+                        router={router}
+                        role={role}
+                        isValidating={validatingOrderId === order.id}
+                        onAdminValidate={handleAdminValidate}
+                      />
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+
+              <div className="sm:hidden p-3 bg-gray-100 space-y-3">
+                {archivedOrders.map((order) => (
+                  <MobileOrderCard
+                    key={`archived-mobile-${order.id}`}
+                    order={order}
+                    getClientName={getClientName}
+                    router={router}
+                    role={role}
+                    isValidating={validatingOrderId === order.id}
+                    onAdminValidate={handleAdminValidate}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Pagination Controls */}
-          {filteredOrders.length > 0 && (
+          {activeOrders.length > 0 && (
             <div className="flex flex-col sm:flex-row items-center justify-between gap-4 px-2 py-4 border-t">
               <div className="flex items-center space-x-2">
                 <p className="text-xs sm:text-sm text-muted-foreground text-center sm:text-left">
-                  Affichage de {((currentPage - 1) * itemsPerPage) + 1} à {Math.min(currentPage * itemsPerPage, filteredOrders.length)} sur {filteredOrders.length} commandes
+                  Affichage de {((currentPage - 1) * itemsPerPage) + 1} à {Math.min(currentPage * itemsPerPage, activeOrders.length)} sur {activeOrders.length} commandes actives
                 </p>
               </div>
 

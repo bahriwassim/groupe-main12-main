@@ -1,5 +1,5 @@
 import { supabase } from './supabase';
-import type { Order, Client, Product, OrderItem, PaymentType, ValidationStatus, ValidationType, ValidationPriority, ProductionValidation, OrderQualityDetails, Pack, OrderModification } from './types';
+import type { Order, Client, Product, OrderItem, PaymentType, ValidationStatus, ValidationType, ValidationPriority, ProductionValidation, OrderQualityDetails, Pack, OrderModification, ProductCategory, ProductionItemValidationHistory, AuditLog } from './types';
 import { NotificationService } from './notification-service';
 
 export interface SubCategory {
@@ -82,7 +82,7 @@ export async function getProducts(): Promise<Product[]> {
   return data?.map(product => {
     const desc = product.description || '';
     const match = desc.match(/^\[REF:([^\]]+)\]\s*(.*)/);
-    const displayId = match ? match[1] : undefined;
+    const displayId = match ? match[1] : (/^[A-Z]{2}\d{4}$/.test(product.id) ? product.id : undefined);
     const cleanDescription = match ? match[2] : desc;
 
     return {
@@ -281,7 +281,7 @@ export async function updateProduct(productId: string, product: Product): Promis
         price: product.price,
         unit: product.unit,
         image_url: product.imageUrl,
-        description: product.description
+        description: descriptionToStore
       })
       .select(`
         *,
@@ -393,7 +393,13 @@ export async function getOrders(): Promise<Order[]> {
         notes,
         created_at,
         updated_at,
-        created_by
+        created_by,
+        sipa,
+        std,
+        space,
+        superb,
+        le_gourmet,
+        department
       `)
       .order('created_at', { ascending: false });
 
@@ -458,7 +464,13 @@ export async function getOrders(): Promise<Order[]> {
       paymentType: order.payment_type as PaymentType,
       needsInvoice: order.needs_invoice || false,
       notes: order.notes,
-      createdBy: order.created_by || undefined
+      createdBy: order.created_by || undefined,
+      sipa: order.sipa,
+      std: order.std,
+      space: order.space,
+      superb: order.superb,
+      leGourmet: order.le_gourmet,
+      department: order.department
     }));
 
   } catch (error: any) {
@@ -476,6 +488,62 @@ export function clearOrdersCache(): void {
 export async function refreshOrders(): Promise<Order[]> {
   clearOrdersCache();
   return getOrders();
+}
+
+function normalizeOrderWorkflowStatus(status?: string): string {
+  const labelToDb: Record<string, string> = {
+    'Saisi': 'en_attente',
+    'Validé': 'valide_admin',
+    'En fabrication': 'en_fabrication',
+    'Contrôle qualité': 'controle_qualite',
+    'Prêt': 'pret',
+    'Livré': 'livre',
+    'Annulé': 'annule',
+    'Terminé': 'termine',
+  };
+
+  return labelToDb[status || ''] || (status || '');
+}
+
+function isAdminValidatedOrderStatus(status?: string): boolean {
+  const normalized = normalizeOrderWorkflowStatus(status);
+  return [
+    'valide_admin',
+    'en_fabrication',
+    'controle_qualite',
+    'pret',
+    'livre',
+    'annule',
+    'termine',
+  ].includes(normalized);
+}
+
+function isPendingAdminValidationStatus(status?: string): boolean {
+  return normalizeOrderWorkflowStatus(status) === 'en_attente';
+}
+
+function isSameCalendarDay(date: Date, reference: Date): boolean {
+  return (
+    date.getFullYear() === reference.getFullYear() &&
+    date.getMonth() === reference.getMonth() &&
+    date.getDate() === reference.getDate()
+  );
+}
+
+function filterOrdersBySelectedDays(orders: Order[], includeToday: boolean, includeTomorrow: boolean): Order[] {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const tomorrow = new Date(today);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+
+  return orders.filter((order) => {
+    const deliveryDate = new Date(order.deliveryDate);
+    return (
+      (includeToday && isSameCalendarDay(deliveryDate, today)) ||
+      (includeTomorrow && isSameCalendarDay(deliveryDate, tomorrow))
+    );
+  });
 }
 
 export async function getOrderById(orderId: string): Promise<Order | null> {
@@ -562,7 +630,13 @@ export async function getOrderById(orderId: string): Promise<Order | null> {
       paymentType: order.payment_type as PaymentType,
       needsInvoice: order.needs_invoice || false,
       notes: order.notes,
-      createdBy: order.created_by || undefined
+      createdBy: order.created_by || undefined,
+      sipa: order.sipa,
+      std: order.std,
+      space: order.space,
+      superb: order.superb,
+      leGourmet: order.le_gourmet,
+      department: order.department
     };
   } catch (error) {
     console.error('Erreur getOrderById:', error);
@@ -607,6 +681,12 @@ export async function getValidatedOrders(): Promise<Order[]> {
       updated_at,
       created_by,
       lab_delivery_hours,
+      sipa,
+      std,
+      space,
+      superb,
+      le_gourmet,
+      department,
       order_items(
         id,
         product_id,
@@ -652,13 +732,13 @@ export async function getValidatedOrders(): Promise<Order[]> {
         }
       ],
     items: order.order_items?.map((item: any) => ({
-      id: item.id,
-      productId: item.product_id,
-      quantity: item.quantity,
-      unitPrice: item.unit_price,
-      total: item.total_price,
-      description: item.description
-    })) || [],
+        id: item.id,
+        productId: item.product_id,
+        quantity: item.quantity,
+        unitPrice: item.unit_price,
+        total: item.total_price,
+        description: item.description
+      })) || [],
     total: order.total_amount,
     discount: order.discount || 0,
     advance: order.advance || 0,
@@ -666,7 +746,13 @@ export async function getValidatedOrders(): Promise<Order[]> {
     remaining: order.remaining_amount,
     paymentType: order.payment_type as PaymentType,
     needsInvoice: order.needs_invoice || false,
-    notes: order.notes
+    notes: order.notes,
+    sipa: order.sipa,
+    std: order.std,
+    space: order.space,
+    superb: order.superb,
+    leGourmet: order.le_gourmet,
+    department: order.department
   })) || [];
 }
 
@@ -892,6 +978,12 @@ export async function createOrder(orderData: {
   createdBy?: string;
   createdByName?: string;
   createdByEmail?: string;
+  sipa?: boolean;
+  std?: boolean;
+  space?: boolean;
+  superb?: boolean;
+  leGourmet?: boolean;
+  department?: string;
 }): Promise<Order | null> {
   try {
     // 1. Business Compliance Safeguard
@@ -937,7 +1029,11 @@ export async function createOrder(orderData: {
     // Générer le numéro de commande
     const today = new Date();
     const year = today.getFullYear();
-    const orderNumber = `BC-${year}-${String(Date.now()).slice(-6)}`;
+    
+    // Utiliser le code de département (01-05)
+    let departmentCode = orderData.department || '00';
+    
+    const orderNumber = `BC-${year}-${departmentCode}-${String(Date.now()).slice(-6)}`;
 
     // Le total reçu est déjà le montant après remise, donc on ne déduit que les avances
     const remaining = orderData.total - (orderData.advance || 0) - (orderData.secondAdvance || 0);
@@ -962,7 +1058,13 @@ export async function createOrder(orderData: {
       payment_type: orderData.paymentType,
       needs_invoice: orderData.needsInvoice || false,
       notes: orderData.notes,
-      created_by: createdBy
+      created_by: createdBy,
+      sipa: orderData.sipa,
+      std: orderData.std,
+      space: orderData.space,
+      superb: orderData.superb,
+      le_gourmet: orderData.leGourmet,
+      department: orderData.department
     };
 
     console.log('🔍 Création commande avec données:', orderInsertData);
@@ -1042,7 +1144,13 @@ export async function createOrder(orderData: {
       paymentType: orderResult.payment_type as PaymentType,
       needsInvoice: orderResult.needs_invoice || false,
       notes: orderResult.notes,
-      createdBy: orderResult.created_by || createdBy
+      createdBy: orderResult.created_by || createdBy,
+      sipa: orderData.sipa,
+      std: orderData.std,
+      space: orderData.space,
+      superb: orderData.superb,
+      leGourmet: orderData.leGourmet,
+      department: orderData.department
     };
 
     // Créer une notification de succès (en arrière-plan)
@@ -1112,6 +1220,18 @@ export async function updateOrderStatus(orderId: string, status: string, note?: 
 
     if (!existingOrder) {
       console.error('❌ Commande inexistante avec ID:', orderId);
+      return false;
+    }
+
+    // Une commande en attente admin ne peut passer que par la validation admin ou l'annulation.
+    if (
+      isPendingAdminValidationStatus(existingOrder.status) &&
+      !['en_attente', 'valide_admin', 'annule'].includes(normalizedStatus)
+    ) {
+      console.warn('⚠️ Transition bloquée avant validation admin', {
+        current: existingOrder.status,
+        requested: normalizedStatus,
+      });
       return false;
     }
 
@@ -1228,6 +1348,20 @@ export async function updateOrderStatus(orderId: string, status: string, note?: 
 
 export async function updateOrderPayment(orderId: string, advance: number, secondAdvance: number): Promise<boolean> {
   try {
+    const { data: statusRow, error: statusError } = await supabase
+      .from('orders')
+      .select('status')
+      .eq('id', orderId)
+      .single();
+
+    if (statusError || !statusRow) {
+      throw statusError || new Error('Commande non trouvée');
+    }
+
+    if (isPendingAdminValidationStatus(statusRow.status)) {
+      throw new Error('Paiement verrouillé tant que la commande n\'est pas validée par l\'admin');
+    }
+
     // Calculer le nouveau montant restant
     const { data: order, error: fetchError } = await supabase
       .from('orders')
@@ -1285,6 +1419,20 @@ export async function addOrderItem(orderId: string, item: {
   description?: string;
 }): Promise<boolean> {
   try {
+    const { data: orderStatus, error: orderStatusError } = await supabase
+      .from('orders')
+      .select('status')
+      .eq('id', orderId)
+      .single();
+
+    if (orderStatusError || !orderStatus) {
+      throw orderStatusError || new Error('Commande non trouvée');
+    }
+
+    if (isPendingAdminValidationStatus(orderStatus.status)) {
+      throw new Error('Ajout de produit bloqué tant que la commande n\'est pas validée par l\'admin');
+    }
+
     // Ajouter l'item
     const { error: itemError } = await supabase
       .from('order_items')
@@ -1328,6 +1476,20 @@ export async function addOrderItem(orderId: string, item: {
 
 export async function updateOrderItem(itemId: string, orderId: string, quantity: number, description?: string): Promise<boolean> {
   try {
+    const { data: orderStatus, error: orderStatusError } = await supabase
+      .from('orders')
+      .select('status')
+      .eq('id', orderId)
+      .single();
+
+    if (orderStatusError || !orderStatus) {
+      throw orderStatusError || new Error('Commande non trouvée');
+    }
+
+    if (isPendingAdminValidationStatus(orderStatus.status)) {
+      throw new Error('Modification de produit bloquée tant que la commande n\'est pas validée par l\'admin');
+    }
+
     // Récupérer le prix unitaire pour recalculer le total
     const { data: item, error: fetchError } = await supabase
       .from('order_items')
@@ -1382,6 +1544,20 @@ export async function updateOrderItem(itemId: string, orderId: string, quantity:
 
 export async function deleteOrderItem(itemId: string, orderId: string): Promise<boolean> {
   try {
+    const { data: orderStatus, error: orderStatusError } = await supabase
+      .from('orders')
+      .select('status')
+      .eq('id', orderId)
+      .single();
+
+    if (orderStatusError || !orderStatus) {
+      throw orderStatusError || new Error('Commande non trouvée');
+    }
+
+    if (isPendingAdminValidationStatus(orderStatus.status)) {
+      throw new Error('Suppression de produit bloquée tant que la commande n\'est pas validée par l\'admin');
+    }
+
     // Récupérer les infos de l'item avant suppression
     const { data: item, error: fetchError } = await supabase
       .from('order_items')
@@ -1670,11 +1846,37 @@ function mapStatus(dbStatus: string): ProductionOrder['status'] {
     annule: 'annule'
   };
   return (
-    (['cree', 'validation_production', 'production_validee', 'validation_qualite', 'qualite_validee', 'non_conforme', 'en_fabrication', 'termine', 'annule'] as const)
+    (['cree', 'validation_production', 'production_validee', 'validation_qualite', 'qualite_validee', 'non_conforme', 'en_fabrication', 'production_terminee', 'termine', 'annule'] as const)
       .includes(dbStatus as any)
       ? (dbStatus as ProductionOrder['status'])
       : (legacyToNew[dbStatus] || 'cree')
   );
+}
+
+async function generateNextProductionOrderNumber(): Promise<string> {
+  const { data, error } = await supabase
+    .from('production_orders')
+    .select('order_number')
+    .order('created_at', { ascending: false })
+    .limit(500);
+
+  if (error) {
+    console.error('Erreur recuperation dernier numero OF:', error);
+    throw new Error("Impossible de generer le prochain numero d'ordre de fabrication.");
+  }
+
+  const maxSequence = (data || []).reduce((max, row: { order_number?: string | null }) => {
+    const raw = row.order_number || '';
+    const match = raw.match(/OF-(\d+)$/i) || raw.match(/OF-(?:\d{4,8}-)?(\d+)$/i);
+    if (!match) {
+      return max;
+    }
+
+    const parsed = Number.parseInt(match[1], 10);
+    return Number.isFinite(parsed) ? Math.max(max, parsed) : max;
+  }, 0);
+
+  return `OF-${String(maxSequence + 1).padStart(6, '0')}`;
 }
 
 // Fonction de mapping des priorités (DB vers interface - après migration, les deux sont en anglais)
@@ -1745,17 +1947,15 @@ export async function createProductionOrder(orderData: {
         throw new Error(`Commande ${orderId} non trouvée`);
       }
       // N'autoriser que les BC validés par l'admin
-      const isValidatedByAdmin = existingOrder.status === 'valide_admin' || existingOrder.status === 'Validé';
+      const isValidatedByAdmin = isAdminValidatedOrderStatus(existingOrder.status);
       if (!isValidatedByAdmin) {
         throw new Error(`Le BC ${existingOrder.order_number} doit être "validé par l'admin" avant de créer un OF`);
       }
       console.log('✅ Commande trouvée et validée:', existingOrder.order_number);
     }
 
-    // Générer le numéro d'ordre de production
-    const today = new Date();
-    const year = today.getFullYear();
-    const orderNumber = `OF-${year}-${String(Date.now()).slice(-6)}`;
+    // Générer un numero OF sequentiel
+    const orderNumber = await generateNextProductionOrderNumber();
     console.log('📋 Numéro OF généré:', orderNumber);
 
     // Après migration, la DB attend les valeurs en anglais
@@ -2287,6 +2487,18 @@ export async function createProductionValidation(data: {
       }
     }
 
+    if (data.status === 'non_conforme') {
+      await appendProductionOrderRejectionInstructions({
+        productionOrderId: data.productionOrderId,
+        validationType: data.validationType,
+        validatorId: data.validatorId,
+        notes: data.notes,
+        nonConformityReason: data.nonConformityReason,
+        correctiveAction: data.correctiveAction,
+        correctiveActionProposed: data.correctiveActionProposed,
+      });
+    }
+
     return result;
   } catch (error) {
     console.error('Erreur lors de la création de la validation:', error);
@@ -2326,7 +2538,7 @@ export async function updateProductionValidation(
     // Charger la validation pour déterminer le type/ordre et propager le statut OF
     const { data: v } = await supabase
       .from('production_validations')
-      .select('id, production_order_id, validation_type, status, validator_id')
+      .select('id, production_order_id, validation_type, status, validator_id, notes, non_conformity_reason, corrective_action, corrective_action_proposed')
       .eq('id', validationId)
       .single();
 
@@ -2365,6 +2577,18 @@ export async function updateProductionValidation(
           }
         }
       }
+
+      if (v.status === 'non_conforme') {
+        await appendProductionOrderRejectionInstructions({
+          productionOrderId: v.production_order_id,
+          validationType: v.validation_type,
+          validatorId: v.validator_id,
+          notes: v.notes,
+          nonConformityReason: v.non_conformity_reason,
+          correctiveAction: v.corrective_action,
+          correctiveActionProposed: v.corrective_action_proposed,
+        });
+      }
     }
 
     return true;
@@ -2372,6 +2596,45 @@ export async function updateProductionValidation(
     console.error('Erreur lors de la mise à jour de la validation:', error);
     return false;
   }
+}
+
+async function appendProductionOrderRejectionInstructions(payload: {
+  productionOrderId: string;
+  validationType: string;
+  validatorId?: string | null;
+  notes?: string | null;
+  nonConformityReason?: string | null;
+  correctiveAction?: string | null;
+  correctiveActionProposed?: string | null;
+}): Promise<void> {
+  const now = new Date().toISOString();
+  const parts: string[] = [];
+
+  parts.push(`NON CONFORME @ ${now}`);
+  parts.push(`Type: ${payload.validationType}`);
+  if (payload.validatorId) parts.push(`Validateur: ${payload.validatorId}`);
+  if (payload.nonConformityReason?.trim()) parts.push(`Motif: ${payload.nonConformityReason.trim()}`);
+  if (payload.correctiveAction?.trim()) parts.push(`Action corrective: ${payload.correctiveAction.trim()}`);
+  if (payload.correctiveActionProposed?.trim()) parts.push(`Action corrective proposée: ${payload.correctiveActionProposed.trim()}`);
+  if (payload.notes?.trim()) parts.push(`Notes: ${payload.notes.trim()}`);
+
+  const entry = parts.join('\n');
+
+  const { data: current } = await supabase
+    .from('production_orders')
+    .select('production_notes')
+    .eq('id', payload.productionOrderId)
+    .single();
+
+  const existing = (current as any)?.production_notes as string | null | undefined;
+  const next = existing?.trim()
+    ? `${existing.trim()}\n\n${entry}`
+    : entry;
+
+  await supabase
+    .from('production_orders')
+    .update({ production_notes: next })
+    .eq('id', payload.productionOrderId);
 }
 
 export async function getProductionValidations(productionOrderId: string): Promise<ProductionValidation[]> {
@@ -2617,7 +2880,7 @@ export async function validateProductionOrderItem(
   notes?: string
 ): Promise<boolean> {
   try {
-    console.log('🔍 Validation produit:', {
+    console.log('🔍 Validation produit (compat legacy):', {
       orderId,
       itemId,
       validationType,
@@ -2627,100 +2890,23 @@ export async function validateProductionOrderItem(
       notes
     });
 
-    // Vérifier d'abord que l'ordre de production existe
-    const { data: productionOrder, error: poError } = await supabase
-      .from('production_orders')
-      .select('id, status, order_number')
-      .eq('id', orderId)
-      .single();
+    const action =
+      status === 'rejected'
+        ? 'reject'
+        : validationType === 'production' && quantityProduced !== undefined
+          ? 'partial_validate'
+          : 'validate';
 
-    if (poError || !productionOrder) {
-      console.error('❌ Ordre de production non trouvé:', poError);
-      throw new Error(`Ordre de production non trouvé: ${poError?.message || 'ID invalide'}`);
-    }
-
-    console.log('📋 Statut actuel de l\'OF:', productionOrder.status);
-
-    // Vérifier que l'item existe
-    const { data: existingItem, error: itemError } = await supabase
-      .from('production_order_items')
-      .select('*')
-      .eq('id', itemId)
-      .eq('production_order_id', orderId)
-      .single();
-
-    if (itemError || !existingItem) {
-      console.error('❌ Item non trouvé:', itemError);
-      throw new Error(`Item non trouvé: ${itemError?.message || 'ID invalide'}`);
-    }
-
-    console.log('📦 Item trouvé:', existingItem);
-
-    // Préparer les données de mise à jour
-    const updateData: any = {};
-    const now = new Date().toISOString();
-
-    if (validationType === 'production') {
-      updateData.production_status = status;
-      updateData.production_validated_at = now;
-      // Ne pas inclure userId si undefined (colonne UUID dans la BD)
-      if (userId) {
-        updateData.production_validated_by = userId;
-      }
-      if (quantityProduced !== undefined) {
-        updateData.quantity_produced = quantityProduced;
-      }
-    } else if (validationType === 'quality') {
-      updateData.quality_status = status;
-      updateData.quality_validated_at = now;
-      // Ne pas inclure userId si undefined (colonne UUID dans la BD)
-      if (userId) {
-        updateData.quality_validated_by = userId;
-      }
-    }
-
-    if (notes) {
-      updateData.validation_notes = notes;
-    }
-
-    console.log('📊 Données à mettre à jour:', updateData);
-
-    // Effectuer la mise à jour
-    // Note: select() spécifique pour éviter l'ambiguïté avec order_id lors des jointures RLS
-    const { data, error } = await supabase
-      .from('production_order_items')
-      .update(updateData)
-      .eq('id', itemId)
-      .eq('production_order_id', orderId)
-      .select(`
-        id,
-        production_order_id,
-        product_id,
-        quantity_required,
-        production_status,
-        quality_status,
-        quantity_produced,
-        production_validated_at,
-        production_validated_by,
-        quality_validated_at,
-        quality_validated_by,
-        validation_notes
-      `);
-
-    if (error) {
-      console.error('❌ Erreur lors de la validation du produit:', error);
-      throw new Error(`Échec de la mise à jour: ${error.message}`);
-    }
-
-    console.log('✅ Validation produit réussie, données mises à jour:', data?.[0]);
-
-    // Mettre à jour le statut global
-    await checkAndUpdateOverallStatus(orderId, validationType);
-
-    return true;
+    return await validateProductionItem(
+      itemId,
+      validationType,
+      action,
+      quantityProduced,
+      notes,
+      userId
+    );
   } catch (error) {
     console.error('❌ Erreur lors de la validation du produit:', error);
-    // Renvoyer l'erreur au lieu de retourner false pour avoir un message plus détaillé
     throw error;
   }
 }
@@ -2966,10 +3152,23 @@ export async function createProductionOrderWithDeliveryDate(orderData: {
       throw new Error('Aucun produit spécifié');
     }
 
-    // Générer le numéro d'ordre de production
-    const today = new Date();
-    const year = today.getFullYear();
-    const orderNumber = `OF-${year}-${String(Date.now()).slice(-6)}`;
+    const { data: existingOrders, error: existingOrdersError } = await supabase
+      .from('orders')
+      .select('id, order_number, status')
+      .in('id', orderData.orderIds);
+
+    if (existingOrdersError) {
+      throw existingOrdersError;
+    }
+
+    for (const existingOrder of existingOrders || []) {
+      if (!isAdminValidatedOrderStatus(existingOrder.status)) {
+        throw new Error(`Le BC ${existingOrder.order_number} doit être validé par l'admin avant de créer un OF`);
+      }
+    }
+
+    // Générer un numero OF sequentiel
+    const orderNumber = await generateNextProductionOrderNumber();
 
     // Récupérer les numéros de commande réels
     const { data: orders, error: ordersError } = await supabase
@@ -3476,5 +3675,550 @@ export async function togglePackActive(packId: string, isActive: boolean): Promi
   } catch (error) {
     console.error('Erreur activation/désactivation pack:', error);
     return false;
+  }
+}
+
+// =====================================================
+// GÉNÉRATION AUTOMATIQUE D'ORDRES DE FABRICATION
+// =====================================================
+
+export interface GeneratedOrderPreview {
+  laboratory: ProductCategory;
+  items: Array<{
+    productId: string;
+    productName: string;
+    quantity: number;
+    unit: string;
+    imageUrl?: string;
+    orderNumbers: string[];
+    orderOrigins: Array<{
+      orderId: string;
+      orderNumber: string;
+    }>;
+  }>;
+}
+
+export async function getOrdersForAutoGeneration(
+  includeToday: boolean = true,
+  includeTomorrow: boolean = false
+): Promise<{ orders: Order[]; products: Product[]; clients: Client[] }> {
+  try {
+    if (!includeToday && !includeTomorrow) {
+      return { orders: [], products: [], clients: [] };
+    }
+
+    const [allOrders, products, clients] = await Promise.all([
+      getOrders(),
+      getProducts(),
+      getClients(),
+    ]);
+
+    const orders = filterOrdersBySelectedDays(allOrders, includeToday, includeTomorrow)
+      .filter((order) => isAdminValidatedOrderStatus(order.status))
+      .sort((a, b) => a.deliveryDate.getTime() - b.deliveryDate.getTime());
+
+    return { orders, products, clients };
+  } catch (error) {
+    console.error('Erreur récupération commandes pour génération:', error);
+    return { orders: [], products: [], clients: [] };
+  }
+}
+
+export async function previewGeneratedProductionOrders(
+  includeToday: boolean = true,
+  includeTomorrow: boolean = false
+): Promise<GeneratedOrderPreview[]> {
+  try {
+    const { orders, products } = await getOrdersForAutoGeneration(includeToday, includeTomorrow);
+    
+    const labMapping: Record<string, ProductCategory> = {
+      'Salé': 'Laboratoire salés',
+      'Traditionnel': 'Labo traditionnel',
+      'Biscuit': 'Laboratoire biscuit',
+      'Pain/Viennoiserie': 'Viennoiserie',
+      'Pâtisserie Fine': 'Laboratoire cheese',
+      'Gâteaux Français': 'Laboratoire gâteaux français',
+      'Cakes': 'Laboratoire cake',
+      'Tartes': 'Laboratoire tarte',
+      'Gâteaux Tunisiens': 'Laboratoire gâteaux tunisiens',
+    };
+
+    const itemsByLab: Record<string, Map<string, {
+      productId: string;
+      productName: string;
+      quantity: number;
+      unit: string;
+      imageUrl?: string;
+      orderNumbers: string[];
+      orderOrigins: Array<{
+        orderId: string;
+        orderNumber: string;
+      }>;
+    }>> = {};
+
+    for (const order of orders) {
+      for (const item of order.items) {
+        const product = products.find(p => p.id === item.productId);
+        if (!product) continue;
+
+        const lab = labMapping[product.category] || product.category;
+        
+        if (!itemsByLab[lab]) {
+          itemsByLab[lab] = new Map();
+        }
+
+        const existing = itemsByLab[lab].get(item.productId);
+        if (existing) {
+          existing.quantity += item.quantity;
+          existing.orderNumbers.push(order.orderNumber);
+          existing.orderOrigins.push({
+            orderId: order.id,
+            orderNumber: order.orderNumber
+          });
+        } else {
+          itemsByLab[lab].set(item.productId, {
+            productId: item.productId,
+            productName: product.name,
+            quantity: item.quantity,
+            unit: product.unit,
+            imageUrl: product.imageUrl,
+            orderNumbers: [order.orderNumber],
+            orderOrigins: [{
+              orderId: order.id,
+              orderNumber: order.orderNumber
+            }]
+          });
+        }
+      }
+    }
+
+    const previews: GeneratedOrderPreview[] = Object.entries(itemsByLab).map(([lab, itemsMap]) => ({
+      laboratory: lab as ProductCategory,
+      items: Array.from(itemsMap.values())
+    }));
+
+    return previews.sort((a, b) => a.laboratory.localeCompare(b.laboratory));
+  } catch (error) {
+    console.error('Erreur prévisualisation OF générés:', error);
+    return [];
+  }
+}
+
+export async function generateProductionOrders(
+  previews: GeneratedOrderPreview[],
+  includeToday: boolean,
+  includeTomorrow: boolean,
+  userId?: string
+): Promise<ProductionOrder[]> {
+  try {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+
+    const generatedDates: string[] = [];
+    if (includeToday) generatedDates.push(today.toISOString().split('T')[0]);
+    if (includeTomorrow) generatedDates.push(tomorrow.toISOString().split('T')[0]);
+
+    const createdOrders: ProductionOrder[] = [];
+    const creationErrors: string[] = [];
+
+    for (const preview of previews) {
+      if (preview.items.length === 0) continue;
+
+      const todayStr = new Date().toISOString().split('T')[0];
+      const orderNumber = await generateNextProductionOrderNumber();
+      const uniqueOrigins = Array.from(
+        new Map(
+          preview.items
+            .flatMap(item => item.orderOrigins)
+            .map(origin => [origin.orderId, origin])
+        ).values()
+      );
+
+      const insertPayload = {
+        order_number: orderNumber,
+        title: `OF ${preview.laboratory} - ${todayStr}`,
+        laboratory: preview.laboratory,
+        status: 'cree',
+        priority: 'normal',
+        bc_origins: uniqueOrigins.map((origin) => ({
+          orderId: origin.orderId,
+          orderNumber: origin.orderNumber,
+          percentage: Number((100 / Math.max(uniqueOrigins.length, 1)).toFixed(2))
+        })),
+        scheduled_start: today.toISOString(),
+        scheduled_end: (includeTomorrow ? tomorrow : today).toISOString(),
+        delivery_date: (includeTomorrow ? tomorrow : today).toISOString(),
+        production_notes: `Généré automatiquement à partir des commandes du ${generatedDates.join(', ')}`
+      };
+
+      const { data: poData, error: poError } = await supabase
+        .from('production_orders')
+        .insert(insertPayload)
+        .select()
+        .single();
+
+      if (poError) {
+        console.error('Erreur création OF:', poError);
+        creationErrors.push(`${preview.laboratory}: ${poError.message}`);
+        continue;
+      }
+
+      const items = preview.items.map(item => ({
+        production_order_id: poData.id,
+        product_id: item.productId,
+        quantity_required: item.quantity,
+        quantity_produced: 0,
+        laboratory: preview.laboratory,
+        special_instructions: `Commandes: ${item.orderNumbers.join(', ')}`,
+        production_status: 'pending',
+        quality_status: 'pending',
+        hygiene_status: 'pending',
+        production_completed: false
+      }));
+
+      let { error: itemsError } = await supabase
+        .from('production_order_items')
+        .insert(items);
+
+      if (itemsError) {
+        console.warn('⚠️ Insertion items OF avec colonnes avancées échouée, tentative fallback:', itemsError);
+
+        const fallbackItems = preview.items.map(item => ({
+          production_order_id: poData.id,
+          product_id: item.productId,
+          quantity_required: item.quantity,
+          quantity_produced: 0,
+          laboratory: preview.laboratory,
+          special_instructions: `Commandes: ${item.orderNumbers.join(', ')}`,
+          production_status: 'pending',
+          quality_status: 'pending',
+          production_completed: false
+        }));
+
+        const fallbackResult = await supabase
+          .from('production_order_items')
+          .insert(fallbackItems);
+
+        itemsError = fallbackResult.error;
+      }
+
+      if (itemsError) {
+        console.error('Erreur création items OF:', itemsError);
+        creationErrors.push(`${preview.laboratory} articles: ${itemsError.message}`);
+        await supabase.from('production_orders').delete().eq('id', poData.id);
+        continue;
+      }
+
+      // Get the created order from the list
+      const allOrders = await getProductionOrders();
+      const fullOrder = allOrders.find(o => o.id === poData.id);
+      if (fullOrder) {
+        createdOrders.push(fullOrder);
+      }
+    }
+
+    if (createdOrders.length === 0 && creationErrors.length > 0) {
+      throw new Error(`Aucun OF créé. ${creationErrors.join(' | ')}`);
+    }
+
+    return createdOrders;
+  } catch (error) {
+    console.error('Erreur génération OF:', error);
+    throw error;
+  }
+}
+
+// =====================================================
+// VALIDATION PAR ARTICLE ET VALIDATION PARTIELLE
+// =====================================================
+
+export async function validateProductionItem(
+  itemId: string,
+  validationType: 'production' | 'quality' | 'hygiene',
+  action: 'validate' | 'reject' | 'partial_validate',
+  quantityValidated?: number,
+  notes?: string,
+  userId?: string
+): Promise<boolean> {
+  try {
+    const { data: item, error: fetchError } = await supabase
+      .from('production_order_items')
+      .select('id, production_order_id, quantity_required, quantity_produced, production_status, quality_status, hygiene_status, special_instructions')
+      .eq('id', itemId)
+      .single();
+
+    if (fetchError || !item) {
+      console.error('Erreur récupération item:', fetchError);
+      throw new Error(fetchError?.message || "Impossible de retrouver l'article à valider.");
+    }
+
+    const updateData: any = {};
+    const now = new Date().toISOString();
+    const oldStatus = item[`${validationType}_status`];
+    const statusColumn = `${validationType}_status`;
+    const validatedAtColumn = `${validationType}_validated_at`;
+    const validatedByColumn = `${validationType}_validated_by`;
+    const requiredQuantity = Number(item.quantity_required || 0);
+    const producedSoFar = Number(item.quantity_produced || 0);
+
+    switch (action) {
+      case 'validate':
+        updateData[statusColumn] = 'approved';
+        updateData[validatedAtColumn] = now;
+        if (userId) {
+          updateData[validatedByColumn] = userId;
+        }
+        if (validationType === 'production') {
+          updateData.quantity_produced = requiredQuantity;
+          updateData.production_completed = true;
+        }
+        break;
+      case 'reject':
+        updateData[statusColumn] = 'rejected';
+        updateData[validatedAtColumn] = now;
+        if (userId) {
+          updateData[validatedByColumn] = userId;
+        }
+        {
+          const trimmedNotes = notes?.trim() || '';
+          const rejectionEntry = trimmedNotes
+            ? `REJET ${validationType.toUpperCase()} @ ${now}\n${trimmedNotes}`
+            : `REJET ${validationType.toUpperCase()} @ ${now}`;
+
+          const existingInstructions = (item.special_instructions as string | null | undefined) || '';
+          updateData.special_instructions = existingInstructions
+            ? `${existingInstructions}\n\n${rejectionEntry}`
+            : rejectionEntry;
+        }
+        break;
+      case 'partial_validate':
+        if (validationType !== 'production') {
+          throw new Error('La validation partielle est uniquement disponible pour la production.');
+        }
+
+        if (quantityValidated === undefined || Number(quantityValidated) <= 0) {
+          throw new Error('La quantite produite doit etre superieure a 0.');
+        }
+
+        {
+          const validatedQuantity = Number(quantityValidated);
+          const nextProduced = requiredQuantity > 0
+            ? Math.min(requiredQuantity, producedSoFar + validatedQuantity)
+            : producedSoFar + validatedQuantity;
+          const isCompleted = requiredQuantity > 0 ? nextProduced >= requiredQuantity : false;
+
+          updateData.quantity_produced = nextProduced;
+          updateData.production_completed = isCompleted;
+          updateData.production_status = isCompleted ? 'approved' : 'pending';
+
+          if (isCompleted) {
+            updateData.production_validated_at = now;
+            if (userId) {
+              updateData.production_validated_by = userId;
+            }
+          } else {
+            updateData.production_validated_at = null;
+            updateData.production_validated_by = null;
+          }
+        }
+        break;
+    }
+
+    if (validationType === 'hygiene') {
+      updateData.hygiene_notes = notes || null;
+    } else if (notes !== undefined) {
+      updateData.validation_notes = notes;
+    }
+
+    const { error: updateError } = await supabase
+      .from('production_order_items')
+      .update(updateData)
+      .eq('id', itemId);
+
+    if (updateError) {
+      console.error('Erreur mise à jour item:', updateError);
+      throw new Error(updateError.message || "La mise a jour de l'article a echoue.");
+    }
+
+    const historyStatus = updateData[statusColumn] ?? oldStatus ?? null;
+    const { error: historyError } = await supabase
+      .from('production_item_validation_history')
+      .insert({
+        production_order_item_id: itemId,
+        validation_type: validationType,
+        action,
+        old_status: oldStatus,
+        new_status: historyStatus,
+        quantity_validated: quantityValidated,
+        notes,
+        validated_by: userId,
+        validated_at: now
+      });
+
+    if (historyError) {
+      console.warn('Historique validation article non enregistre:', historyError);
+    }
+
+    if (validationType === 'production' || validationType === 'quality') {
+      await checkAndUpdateOverallStatus(item.production_order_id, validationType);
+    }
+
+    return true;
+  } catch (error) {
+    console.error('Erreur validation item:', error);
+    throw error instanceof Error ? error : new Error('Erreur inconnue lors de la validation de l\'article.');
+  }
+}
+
+export async function validateAllItemsInOrder(
+  productionOrderId: string,
+  validationType: 'production' | 'quality' | 'hygiene',
+  userId?: string
+): Promise<boolean> {
+  try {
+    const { data: items, error: fetchError } = await supabase
+      .from('production_order_items')
+      .select('id, quantity_required')
+      .eq('production_order_id', productionOrderId);
+
+    if (fetchError || !items) {
+      console.error('Erreur récupération items:', fetchError);
+      return false;
+    }
+
+    for (const item of items) {
+      await validateProductionItem(
+        item.id,
+        validationType,
+        'validate',
+        validationType === 'production' ? Number(item.quantity_required || 0) : undefined,
+        'Validation groupee',
+        userId
+      );
+    }
+
+    return true;
+  } catch (error) {
+    console.error('Erreur validation tous items:', error);
+    return false;
+  }
+}
+
+export async function getItemValidationHistory(
+  itemId: string
+): Promise<ProductionItemValidationHistory[]> {
+  try {
+    const { data, error } = await supabase
+      .from('production_item_validation_history')
+      .select('*')
+      .eq('production_order_item_id', itemId)
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      console.error('Erreur récupération historique:', error);
+      return [];
+    }
+
+    return (data || []).map(h => ({
+      id: h.id,
+      productionOrderItemId: h.production_order_item_id,
+      validationType: h.validation_type,
+      action: h.action,
+      oldStatus: h.old_status,
+      newStatus: h.new_status,
+      quantityValidated: h.quantity_validated,
+      notes: h.notes,
+      validatedBy: h.validated_by,
+      validatedAt: new Date(h.validated_at),
+      createdAt: new Date(h.created_at)
+    }));
+  } catch (error) {
+    console.error('Erreur récupération historique:', error);
+    return [];
+  }
+}
+
+// =====================================================
+// PAGE KIOSQUE - DONNÉES
+// =====================================================
+
+export async function getKioskData(): Promise<{
+  todayOrders: Order[];
+  tomorrowOrders: Order[];
+  products: Product[];
+  clients: Client[];
+}> {
+  try {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+
+    const [allOrders, products, clients] = await Promise.all([
+      getOrders(),
+      getProducts(),
+      getClients()
+    ]);
+
+    const todayOrders = allOrders
+      .filter((order) => isSameCalendarDay(new Date(order.deliveryDate), today))
+      .sort((a, b) => a.deliveryDate.getTime() - b.deliveryDate.getTime());
+
+    const tomorrowOrders = allOrders
+      .filter((order) => isSameCalendarDay(new Date(order.deliveryDate), tomorrow))
+      .sort((a, b) => a.deliveryDate.getTime() - b.deliveryDate.getTime());
+
+    return {
+      todayOrders,
+      tomorrowOrders,
+      products,
+      clients
+    };
+  } catch (error) {
+    console.error('Erreur récupération données kiosque:', error);
+    return {
+      todayOrders: [],
+      tomorrowOrders: [],
+      products: [],
+      clients: []
+    };
+  }
+}
+
+// =====================================================
+// LOGS D'AUDIT
+// =====================================================
+
+export async function getAuditLogs(limit: number = 100): Promise<AuditLog[]> {
+  try {
+    const { data, error } = await supabase
+      .from('audit_logs')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(limit);
+
+    if (error) {
+      console.error('Erreur récupération logs:', error);
+      return [];
+    }
+
+    return (data || []).map(log => ({
+      id: log.id,
+      userId: log.user_id,
+      action: log.action,
+      tableName: log.table_name,
+      recordId: log.record_id,
+      oldValues: log.old_values,
+      newValues: log.new_values,
+      ipAddress: log.ip_address,
+      userAgent: log.user_agent,
+      createdAt: new Date(log.created_at)
+    }));
+  } catch (error) {
+    console.error('Erreur récupération logs:', error);
+    return [];
   }
 }

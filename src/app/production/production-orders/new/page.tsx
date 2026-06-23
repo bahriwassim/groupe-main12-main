@@ -339,11 +339,18 @@ function NewProductionOrderPageContent() {
   };
 
   // Filtrer les produits selon le terme de recherche
-  const filteredProducts = products.filter(product =>
-    product.name.toLowerCase().includes(productSearchTerm.toLowerCase()) ||
-    product.category.toLowerCase().includes(productSearchTerm.toLowerCase()) ||
-    (product.subFamily && product.subFamily.toLowerCase().includes(productSearchTerm.toLowerCase()))
-  );
+  const filteredProducts = products.filter((product) => {
+    const normalizedSearch = productSearchTerm.toLowerCase().trim();
+    if (!normalizedSearch) return true;
+
+    return (
+      product.name.toLowerCase().includes(normalizedSearch) ||
+      product.category.toLowerCase().includes(normalizedSearch) ||
+      (product.subFamily?.toLowerCase().includes(normalizedSearch) ?? false) ||
+      product.id.toLowerCase().includes(normalizedSearch) ||
+      (product.displayId?.toLowerCase().includes(normalizedSearch) ?? false)
+    );
+  });
 
   // Importer les produits des BC sélectionnées
   const importProductsFromSelectedBCs = () => {
@@ -640,7 +647,7 @@ function NewProductionOrderPageContent() {
                 <Label htmlFor="productSearch">Rechercher un produit</Label>
                 <Input
                   id="productSearch"
-                  placeholder="Rechercher par nom, catégorie ou famille..."
+                  placeholder="Rechercher par nom, code (LT0001), catégorie..."
                   value={productSearchTerm}
                   onChange={(e) => setProductSearchTerm(e.target.value)}
                   className="mt-2"
@@ -666,7 +673,14 @@ function NewProductionOrderPageContent() {
                               className="rounded"
                             />
                             <div className="flex flex-col">
-                              <span className="font-medium">{product.name}</span>
+                              <div className="flex items-center gap-2">
+                                <span className="font-medium">{product.name}</span>
+                                {product.displayId && (
+                                  <Badge variant="outline" className="text-[10px] px-1.5 py-0 font-mono">
+                                    {product.displayId}
+                                  </Badge>
+                                )}
+                              </div>
                               <span className="text-xs text-muted-foreground">{product.category} - {product.subFamily}</span>
                             </div>
                           </div>

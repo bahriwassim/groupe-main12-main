@@ -9,6 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { useRole } from '@/hooks/use-role';
+import { useAuth } from '@/hooks/use-auth';
 import {
   CheckCircle,
   XCircle,
@@ -17,7 +18,7 @@ import {
   Scale,
   FileText
 } from 'lucide-react';
-import { validateProductionOrderItem } from '@/lib/supabase-service';
+import { validateProductionItem } from '@/lib/supabase-service';
 import type { ProductionOrderItem } from '@/lib/supabase-service';
 
 // Debounce function pour éviter les rechargements multiples
@@ -192,6 +193,7 @@ const ValidationDialog = ({ isOpen, onClose, item, validationType, onValidate }:
 
 export function ProductValidation({ orderId, items, onUpdate, orderStatus }: ProductValidationProps) {
   const { role } = useRole();
+  const { user } = useAuth();
   const { toast } = useToast();
   const [selectedItem, setSelectedItem] = useState<ProductionOrderItem | null>(null);
   const [validationType, setValidationType] = useState<'production' | 'quality'>('production');
@@ -228,25 +230,46 @@ export function ProductValidation({ orderId, items, onUpdate, orderStatus }: Pro
   ) => {
     try {
       console.log('🚀 Démarrage validation:', { item: item.productName, validationType, status });
+      if (!user?.id) {
+        throw new Error('Authentification requise. Veuillez vous reconnecter.');
+      }
+      const isRejected = status === 'rejected';
+      const requiredQuantity = Number(item.quantity || 0);
+      const producedQuantity = quantityProduced !== undefined ? Number(quantityProduced) : undefined;
+      const isPartialProduction =
+        validationType === 'production' &&
+        !isRejected &&
+        producedQuantity !== undefined &&
+        producedQuantity > 0 &&
+        producedQuantity < requiredQuantity;
 
-      // Ne pas envoyer d'userId car la colonne est UUID dans la BD
-      // Le champ sera laissé à NULL
-      const success = await validateProductionOrderItem(
-        orderId,
+      const action = isRejected
+        ? 'reject'
+        : isPartialProduction
+          ? 'partial_validate'
+          : 'validate';
+
+      const success = await validateProductionItem(
         item.id,
         validationType,
-        status,
-        undefined, // Ne pas envoyer d'userId
-        quantityProduced,
-        notes
+        action,
+        validationType === 'production' ? producedQuantity : undefined,
+        notes,
+        user.id
       );
 
       console.log('✅ Résultat validation:', success);
 
       if (success) {
+        const successLabel = isRejected
+          ? 'rejete'
+          : isPartialProduction
+            ? 'partiellement valide'
+            : 'valide';
+
         toast({
           title: 'Validation réussie',
-          description: `${item.productName} a été ${status === 'approved' ? 'approuvé' : 'rejeté'} avec succès.`
+          description: `${item.productName} a ete ${successLabel} avec succes.`
         });
 
         // Debounce les appels à onUpdate pour permettre les validations multiples
@@ -281,6 +304,7 @@ export function ProductValidation({ orderId, items, onUpdate, orderStatus }: Pro
   };
 
   const openValidationDialog = (item: ProductionOrderItem, type: 'production' | 'quality') => {
+    void orderId;
     setSelectedItem(item);
     setValidationType(type);
   };

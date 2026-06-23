@@ -39,8 +39,15 @@ CREATE POLICY "Enable insert for authenticated users" ON products
 CREATE POLICY "Enable update for authenticated users" ON products
   FOR UPDATE USING (true);
 
-CREATE POLICY "Enable delete for authenticated users" ON products
-  FOR DELETE USING (true);
+CREATE POLICY "Enable delete for admin users" ON products
+  FOR DELETE USING (
+    EXISTS (
+      SELECT 1
+      FROM auth.users
+      WHERE auth.users.id = auth.uid()
+        AND auth.users.raw_user_meta_data->>'role' = 'Admin'
+    )
+  );
 
 -- 6. Créer un trigger pour mettre à jour updated_at automatiquement
 CREATE OR REPLACE FUNCTION update_updated_at_column()

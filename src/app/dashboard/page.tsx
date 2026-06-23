@@ -55,7 +55,7 @@ export default function DashboardPage() {
 
   if (loading) {
     return (
-      <div className="flex-1 p-4 md:p-6 lg:p-8">
+      <div className="flex-1">
         <div className="mx-auto w-full max-w-7xl space-y-8">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div className="space-y-2">
@@ -202,7 +202,7 @@ export default function DashboardPage() {
   ];
 
   return (
-    <div className="flex-1 p-4 md:p-6 lg:p-8">
+    <div className="flex-1">
       <div className="mx-auto w-full max-w-7xl space-y-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
@@ -212,8 +212,8 @@ export default function DashboardPage() {
           </p>
         </div>
         {currentDate && (
-          <div className="flex items-center gap-2">
-            <Badge variant="outline" className="gap-2 px-3 py-1.5 text-xs sm:text-sm">
+          <div className="flex w-full items-center gap-2 sm:w-auto sm:justify-end">
+            <Badge variant="outline" className="w-full justify-center gap-2 px-3 py-1.5 text-xs sm:w-auto sm:text-sm">
               <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
               <span className="hidden md:inline">
                 {currentDate.toLocaleDateString('fr-FR', {
@@ -266,9 +266,9 @@ export default function DashboardPage() {
             </div>
           </CardHeader>
           <CardContent className="space-y-3">
-            <div className="flex items-baseline justify-between gap-3">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-baseline sm:justify-between">
               <div className="text-2xl font-semibold tracking-tight">{productionEfficiency}%</div>
-              <Badge variant="secondary" className="text-xs">
+              <Badge variant="secondary" className="w-fit text-xs">
                 {completedOrders.length}/{totalOrders} terminées
               </Badge>
             </div>
@@ -358,7 +358,7 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            <div className="mt-5 flex flex-wrap items-center gap-2">
+            <div className="mt-5 flex flex-col items-start gap-2 sm:flex-row sm:flex-wrap sm:items-center">
               <Badge variant="secondary" className="text-xs">
                 {validatedOrders.length} validées
               </Badge>
@@ -368,7 +368,7 @@ export default function DashboardPage() {
               <Badge variant="secondary" className="text-xs">
                 {pendingOrders.length} saisies
               </Badge>
-              <Button asChild variant="link" className="h-auto px-1 text-xs">
+              <Button asChild variant="link" className="h-auto px-0 text-xs sm:px-1">
                 <Link href="/orders">Voir toutes les commandes</Link>
               </Button>
             </div>

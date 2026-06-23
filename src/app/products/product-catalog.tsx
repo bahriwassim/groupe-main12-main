@@ -519,10 +519,16 @@ export default function ProductCatalog({
   }, [products, selectedCategory]);
 
   const filteredProducts = useMemo(() => {
+    const normalizedSearch = searchTerm.toLowerCase().trim();
     return products.filter((product) => {
       const matchesCategory = selectedCategory === 'all' || product.category === selectedCategory;
       const matchesSub = selectedSubFamily === 'all' || product.subFamily === selectedSubFamily;
-      const matchesSearch = product.name.toLowerCase().includes(searchTerm.toLowerCase());
+      const matchesSearch = !normalizedSearch
+        || product.name.toLowerCase().includes(normalizedSearch)
+        || product.category.toLowerCase().includes(normalizedSearch)
+        || (product.subFamily?.toLowerCase().includes(normalizedSearch) ?? false)
+        || product.id.toLowerCase().includes(normalizedSearch)
+        || (product.displayId?.toLowerCase().includes(normalizedSearch) ?? false);
       return matchesCategory && matchesSub && matchesSearch;
     });
   }, [products, searchTerm, selectedCategory, selectedSubFamily]);
@@ -573,7 +579,7 @@ export default function ProductCatalog({
                     </svg>
                   </div>
                   <Input
-                    placeholder="Rechercher par nom, catégorie..."
+                    placeholder="Rechercher par nom, catégorie ou code (LT0001)..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     className="h-12 pl-10 border-2 focus:border-primary transition-colors"

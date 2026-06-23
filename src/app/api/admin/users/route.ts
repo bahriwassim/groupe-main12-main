@@ -21,7 +21,7 @@ type UsageCategory = {
   count: number;
 };
 
-const availableBusinessUnits = ['STD', 'SPACE', 'Sipa', 'Superb'] as const;
+const availableBusinessUnits = ['STD', 'SPACE', 'Sipa', 'Superb', 'Le Gourmet'] as const;
 
 function sanitizeBusinessUnits(value: unknown): string[] {
   if (!Array.isArray(value)) return [];

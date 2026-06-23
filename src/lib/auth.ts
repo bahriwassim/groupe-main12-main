@@ -6,6 +6,11 @@ export interface User {
     role: string;
     name?: string;
     businessUnits?: string[];
+    sipa?: boolean;
+    std?: boolean;
+    space?: boolean;
+    superb?: boolean;
+    leGourmet?: boolean;
 }
 
 export const login = async (email: string, password: string) => {

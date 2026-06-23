@@ -69,6 +69,7 @@ const formSchema = z.object({
   paymentType: z.enum(['especes', 'carte', 'cheque', 'virement']).optional(),
   needsInvoice: z.boolean().default(false),
   notes: z.string().optional(),
+  department: z.enum(['01', '02', '03', '04', '05']).optional(),
 });
 
 type OrderFormValues = z.infer<typeof formSchema>;
@@ -99,14 +100,17 @@ const ProductSelectionModal = ({
     loadProducts();
   }, []);
 
-  const filteredProducts = React.useMemo(() =>
-    products.filter(p =>
-      p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      p.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      p.category.toLowerCase().includes(searchTerm.toLowerCase())
-    ),
-    [products, searchTerm]
-  );
+  const filteredProducts = React.useMemo(() => {
+    const normalizedSearch = searchTerm.toLowerCase().trim();
+    if (!normalizedSearch) return products;
+
+    return products.filter((product) => (
+      product.name.toLowerCase().includes(normalizedSearch) ||
+      product.id.toLowerCase().includes(normalizedSearch) ||
+      (product.displayId?.toLowerCase().includes(normalizedSearch) ?? false) ||
+      product.category.toLowerCase().includes(normalizedSearch)
+    ));
+  }, [products, searchTerm]);
 
   return (
     <DialogContent className="max-w-3xl max-h-[80vh] flex flex-col">
@@ -114,7 +118,7 @@ const ProductSelectionModal = ({
         <DialogTitle>Sélectionner un produit</DialogTitle>
         <DialogDescription>
           <Input
-            placeholder="Rechercher par nom, ID ou catégorie..."
+            placeholder="Rechercher par nom, code (LT0001), UUID ou catégorie..."
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value)}
             className="mt-4"
@@ -155,7 +159,16 @@ const ProductSelectionModal = ({
                   <p className="text-xs text-muted-foreground truncate">{product.description}</p>
                 </CardContent>
                 <CardFooter className="p-3 flex justify-between items-center text-xs">
-                  <Badge variant="secondary">{product.category}</Badge>
+                  <div className="flex items-center gap-2 min-w-0">
+                    {product.displayId && (
+                      <Badge variant="outline" className="font-mono">
+                        {product.displayId}
+                      </Badge>
+                    )}
+                    <Badge variant="secondary" className="truncate">
+                      {product.category}
+                    </Badge>
+                  </div>
                   <span className="font-bold">{product.price.toFixed(2)} TND / {product.unit}</span>
                 </CardFooter>
               </Card>
@@ -214,6 +227,7 @@ export default function OrderForm() {
       notes: '',
       hasDiscount: false,
       hasSecondAdvance: false,
+      department: undefined,
     },
   });
 
@@ -247,26 +261,32 @@ export default function OrderForm() {
       const createdByEmail = user?.email;
 
       // Préparer les données de commande
-      const orderData = {
-        clientId: 'new',
-        clientName: data.clientName,
-        clientPhone: data.clientPhone,
-        clientPhone2: data.clientPhone2,
-        clientTaxId: data.clientTaxId,
-        clientAddress: data.clientAddress,
-        deliveryDate: data.deliveryDate,
-        deliveryTime: data.deliveryTime,
-        items: data.items,
-        total,
-        discount: data.hasDiscount ? (data.discount || 0) : 0,
-        advance: data.advance || 0,
-        secondAdvance: data.hasSecondAdvance ? (data.secondAdvance || 0) : 0,
-        paymentType: data.paymentType,
-        needsInvoice: data.needsInvoice,
-        notes: data.notes,
-        createdByName,
-        createdByEmail
-      };
+    const orderData = {
+      clientId: 'new',
+      clientName: data.clientName,
+      clientPhone: data.clientPhone,
+      clientPhone2: data.clientPhone2,
+      clientTaxId: data.clientTaxId,
+      clientAddress: data.clientAddress,
+      deliveryDate: data.deliveryDate,
+      deliveryTime: data.deliveryTime,
+      items: data.items,
+      total,
+      discount: data.hasDiscount ? (data.discount || 0) : 0,
+      advance: data.advance || 0,
+      secondAdvance: data.hasSecondAdvance ? (data.secondAdvance || 0) : 0,
+      paymentType: data.paymentType,
+      needsInvoice: data.needsInvoice,
+      notes: data.notes,
+      createdByName,
+      createdByEmail,
+      sipa: data.department === '01',
+      std: data.department === '02',
+      space: data.department === '03',
+      superb: data.department === '04',
+      leGourmet: data.department === '05',
+      department: data.department
+    };
 
       console.log('📋 Données du formulaire:', data);
       console.log('📦 Données envoyées à createOrder:', orderData);
@@ -745,6 +765,83 @@ export default function OrderForm() {
                   <FormLabel className="font-normal">
                     Avec facture
                   </FormLabel>
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="department"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Département</FormLabel>
+                  <div className="grid grid-cols-2 gap-4">
+                    <FormItem className="flex items-center space-x-3 space-y-0">
+                      <FormControl>
+                        <input
+                          type="radio"
+                          value="01"
+                          checked={field.value === "01"}
+                          onChange={(e) => field.onChange(e.target.value)}
+                          className="h-4 w-4 border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                        />
+                      </FormControl>
+                      <FormLabel className="font-normal">01 - SIPA</FormLabel>
+                    </FormItem>
+                    
+                    <FormItem className="flex items-center space-x-3 space-y-0">
+                      <FormControl>
+                        <input
+                          type="radio"
+                          value="02"
+                          checked={field.value === "02"}
+                          onChange={(e) => field.onChange(e.target.value)}
+                          className="h-4 w-4 border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                        />
+                      </FormControl>
+                      <FormLabel className="font-normal">02 - STD</FormLabel>
+                    </FormItem>
+                    
+                    <FormItem className="flex items-center space-x-3 space-y-0">
+                      <FormControl>
+                        <input
+                          type="radio"
+                          value="03"
+                          checked={field.value === "03"}
+                          onChange={(e) => field.onChange(e.target.value)}
+                          className="h-4 w-4 border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                        />
+                      </FormControl>
+                      <FormLabel className="font-normal">03 - Space</FormLabel>
+                    </FormItem>
+                    
+                    <FormItem className="flex items-center space-x-3 space-y-0">
+                      <FormControl>
+                        <input
+                          type="radio"
+                          value="04"
+                          checked={field.value === "04"}
+                          onChange={(e) => field.onChange(e.target.value)}
+                          className="h-4 w-4 border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                        />
+                      </FormControl>
+                      <FormLabel className="font-normal">04 - Superb</FormLabel>
+                    </FormItem>
+                    
+                    <FormItem className="flex items-center space-x-3 space-y-0">
+                      <FormControl>
+                        <input
+                          type="radio"
+                          value="05"
+                          checked={field.value === "05"}
+                          onChange={(e) => field.onChange(e.target.value)}
+                          className="h-4 w-4 border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                        />
+                      </FormControl>
+                      <FormLabel className="font-normal">05 - Le Gourmet</FormLabel>
+                    </FormItem>
+                  </div>
+                  <FormMessage />
                 </FormItem>
               )}
             />

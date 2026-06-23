@@ -64,7 +64,7 @@ type UserFormValues = {
 };
 
 const roleOptions = ['Admin', 'Sales', 'Planning', 'Production', 'Quality', 'Accounting'];
-const businessUnitOptions = ['STD', 'SPACE', 'Sipa', 'Superb'];
+const businessUnitOptions = ['STD', 'SPACE', 'Sipa', 'Superb', 'Le Gourmet'];
 const emptyFormValues: UserFormValues = {
   name: '',
   email: '',

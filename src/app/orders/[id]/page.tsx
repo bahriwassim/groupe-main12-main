@@ -234,6 +234,27 @@ export default function OrderDetailsPage() {
 
   const handleStatusChange = async () => {
     if (order) {
+      const currentStatus = order.status === 'Saisi' ? 'en_attente' : order.status;
+      const pendingAdminValidation = currentStatus === 'en_attente';
+
+      if (pendingAdminValidation && role !== 'Admin') {
+        toast({
+          title: 'Action refusée',
+          description: 'Seul l’admin peut valider une commande saisie.',
+          variant: 'destructive'
+        });
+        return;
+      }
+
+      if (pendingAdminValidation && !['valide_admin', 'annule'].includes(newStatus)) {
+        toast({
+          title: 'Transition bloquée',
+          description: 'Une commande saisie doit être validée par l’admin avant toute autre étape.',
+          variant: 'destructive'
+        });
+        return;
+      }
+
       const changedBy = user?.name || user?.email || 'Utilisateur inconnu';
       const success = await updateOrderStatus(order.id, newStatus, statusNote.trim() || undefined, changedBy);
 
@@ -255,6 +276,43 @@ export default function OrderDetailsPage() {
       setIsStatusDialogOpen(false);
       setStatusNote('');
     }
+  };
+
+  const handleDeliverOrder = async () => {
+    if (!order || role !== 'Sales') {
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Confirmer la livraison de la commande ${order.orderNumber} ?\n\nLe statut passera a "Livre" et l'action sera enregistree dans l'historique.`
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    const changedBy = user?.name || user?.email || 'Sales inconnu';
+    const success = await updateOrderStatus(
+      order.id,
+      'livre',
+      'Commande livree par le service ventes',
+      changedBy
+    );
+
+    if (success) {
+      await loadOrder();
+      toast({
+        title: 'Commande livree',
+        description: `La commande ${order.orderNumber} est maintenant archivee comme livree.`
+      });
+      return;
+    }
+
+    toast({
+      title: 'Erreur',
+      description: 'Impossible d enregister la livraison de la commande.',
+      variant: 'destructive'
+    });
   };
 
   const handleGenerateProductionOrders = async () => {
@@ -419,6 +477,14 @@ export default function OrderDetailsPage() {
   };
 
   const handleDeleteProduct = async (itemId: string) => {
+    if (role !== 'Admin') {
+      toast({
+        title: "Action refusée",
+        description: "Seul l'admin peut supprimer des produits.",
+        variant: "destructive"
+      });
+      return;
+    }
     if (order) {
       const success = await deleteOrderItem(itemId, order.id);
 
@@ -633,6 +699,13 @@ export default function OrderDetailsPage() {
     notFound();
   }
 
+  const normalizedOrderStatus = order.status === 'Saisi' ? 'en_attente' : order.status;
+  const isPendingAdminValidation = normalizedOrderStatus === 'en_attente';
+  const canEditValidatedOrder = !isPendingAdminValidation && (role === 'Admin' || role === 'Sales');
+  const canAdminValidateOrder = role === 'Admin' && isPendingAdminValidation;
+  const canManageStatuses = role === 'Admin' && !isPendingAdminValidation;
+  const canDeliverOrder = role === 'Sales' && normalizedOrderStatus === 'pret';
+
   const client = clients.find(c => c.id === order.clientId);
   const getProduct = (productId: string) => products.find(p => p.id === productId);
   
@@ -654,7 +727,20 @@ export default function OrderDetailsPage() {
         </div>
         
         <div className="flex flex-wrap gap-2">
-          {(role === 'Admin' || role === 'Sales') && (
+          {canAdminValidateOrder && (
+            <Button
+              size="sm"
+              onClick={() => {
+                setNewStatus('valide_admin');
+                setStatusNote('');
+                setIsStatusDialogOpen(true);
+              }}
+              className="flex-1 min-w-[180px] bg-green-600 hover:bg-green-700"
+            >
+              <CheckCircle className="mr-2 h-4 w-4" /> Valider par l'admin
+            </Button>
+          )}
+          {canManageStatuses && (
             <>
               <Button 
                 variant="outline" 
@@ -676,6 +762,15 @@ export default function OrderDetailsPage() {
               )}
             </>
           )}
+          {canDeliverOrder && (
+            <Button
+              size="sm"
+              onClick={handleDeliverOrder}
+              className="flex-1 min-w-[180px] bg-emerald-600 hover:bg-emerald-700"
+            >
+              <CheckCircle className="mr-2 h-4 w-4" /> Livrer la commande
+            </Button>
+          )}
           <Button 
             size="sm" 
             onClick={handlePrint}
@@ -693,6 +788,23 @@ export default function OrderDetailsPage() {
           </Button>
         </div>
       </div>
+
+      {isPendingAdminValidation && (
+        <Card className="border-amber-200 bg-amber-50">
+          <CardContent className="p-4">
+            <div className="flex items-start gap-3">
+              <AlertCircle className="mt-0.5 h-5 w-5 text-amber-600" />
+              <div className="space-y-1">
+                <p className="font-medium text-amber-900">Commande en attente de validation admin</p>
+                <p className="text-sm text-amber-800">
+                  Tant que cette commande reste en `Saisi`, aucune modification, aucun paiement modifié
+                  et aucun OF ne doivent être créés.
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Grille principale */}
       <div className="grid gap-6 md:grid-cols-3">
@@ -718,7 +830,7 @@ export default function OrderDetailsPage() {
             <CardContent>
               <div className="flex justify-between items-center mb-4">
                 <h3 className="text-base sm:text-lg font-semibold">Produits commandés</h3>
-                {(role === 'Admin' || role === 'Sales') && order.status === 'en_attente' && (
+                {canEditValidatedOrder && (
                   <Button 
                     onClick={() => setIsAddProductDialogOpen(true)}
                     size="sm"
@@ -813,7 +925,7 @@ export default function OrderDetailsPage() {
                               )}
                             </div>
                             
-                            {(role === 'Admin' || role === 'Sales') && order.status === 'en_attente' && (
+                            {canEditValidatedOrder && (
                               <div className="flex gap-2 mt-3 pt-3 border-t">
                                 <Button
                                   variant="outline"
@@ -827,18 +939,20 @@ export default function OrderDetailsPage() {
                                   <Edit className="mr-1 h-3 w-3" />
                                   Modifier
                                 </Button>
-                                <Button
-                                  variant="destructive"
-                                  size="sm"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleDeleteProduct(item.id);
-                                  }}
-                                  className="h-7 text-xs flex-1"
-                                >
-                                  <Trash2 className="mr-1 h-3 w-3" />
-                                  Supprimer
-                                </Button>
+                                {role === 'Admin' && (
+                                  <Button
+                                    variant="destructive"
+                                    size="sm"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleDeleteProduct(item.id);
+                                    }}
+                                    className="h-7 text-xs flex-1"
+                                  >
+                                    <Trash2 className="mr-1 h-3 w-3" />
+                                    Supprimer
+                                  </Button>
+                                )}
                               </div>
                             )}
                           </div>
@@ -856,7 +970,7 @@ export default function OrderDetailsPage() {
             <CardHeader className="pb-3">
               <CardTitle className="flex justify-between items-center text-base">
                 <span>Paiement</span>
-                {(role === 'Admin' || role === 'Sales') && (
+                {canEditValidatedOrder && (
                   <Button 
                     variant="outline" 
                     size="sm"
@@ -1199,6 +1313,12 @@ export default function OrderDetailsPage() {
                     </span>
                   </div>
                 </div>
+                {canDeliverOrder && (
+                  <Button onClick={handleDeliverOrder} className="w-full bg-emerald-600 hover:bg-emerald-700">
+                    <CheckCircle className="mr-2 h-4 w-4" />
+                    Confirmer la livraison
+                  </Button>
+                )}
               </CardContent>
             </Card>
           )}
@@ -1209,7 +1329,7 @@ export default function OrderDetailsPage() {
       <Dialog open={isStatusDialogOpen} onOpenChange={setIsStatusDialogOpen}>
         <DialogContent className="sm:max-w-md mx-4">
           <DialogHeader>
-            <DialogTitle>Modifier le statut de la commande</DialogTitle>
+            <DialogTitle>{isPendingAdminValidation ? 'Validation admin de la commande' : 'Modifier le statut de la commande'}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="text-sm text-muted-foreground">
@@ -1225,13 +1345,22 @@ export default function OrderDetailsPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="en_attente">Saisi</SelectItem>
-                  <SelectItem value="valide_admin">Validé par l'admin</SelectItem>
-                  <SelectItem value="en_fabrication">En fabrication</SelectItem>
-                  <SelectItem value="controle_qualite">Contrôle qualité</SelectItem>
-                  <SelectItem value="pret">Prêt</SelectItem>
-                  <SelectItem value="livre">Livré</SelectItem>
-                  <SelectItem value="annule">Annulé</SelectItem>
+                  {isPendingAdminValidation ? (
+                    <>
+                      <SelectItem value="valide_admin">Validé par l'admin</SelectItem>
+                      <SelectItem value="annule">Annulé</SelectItem>
+                    </>
+                  ) : (
+                    <>
+                      <SelectItem value="en_attente">Saisi</SelectItem>
+                      <SelectItem value="valide_admin">Validé par l'admin</SelectItem>
+                      <SelectItem value="en_fabrication">En fabrication</SelectItem>
+                      <SelectItem value="controle_qualite">Contrôle qualité</SelectItem>
+                      <SelectItem value="pret">Prêt</SelectItem>
+                      <SelectItem value="livre">Livré</SelectItem>
+                      <SelectItem value="annule">Annulé</SelectItem>
+                    </>
+                  )}
                 </SelectContent>
               </Select>
             </div>
@@ -1240,7 +1369,7 @@ export default function OrderDetailsPage() {
               <Textarea
                 value={statusNote}
                 onChange={(e) => setStatusNote(e.target.value)}
-                placeholder="Raison du changement de statut..."
+                placeholder={isPendingAdminValidation ? "Note de validation admin..." : "Raison du changement de statut..."}
                 className="mt-2"
                 rows={3}
               />

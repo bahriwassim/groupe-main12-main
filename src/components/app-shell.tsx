@@ -14,7 +14,7 @@ import {
   SidebarInset,
 } from '@/components/ui/sidebar';
 import { useRole } from '@/hooks/use-role';
-import { LayoutDashboard, ShoppingCart, UtensilsCrossed, Calendar, Factory, Package, PackageOpen, Users, Bell } from 'lucide-react';
+import { LayoutDashboard, ShoppingCart, UtensilsCrossed, Calendar, Factory, Package, PackageOpen, Users, Bell, Sparkles, MonitorPlay } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { Navbar } from '@/components/navbar';
 
@@ -81,6 +81,20 @@ const navItems = [
     icon: Factory,
     roles: ['Admin', 'Planning', 'Production', 'Quality'],
     description: 'Suivi des ordres de fabrication'
+  },
+  {
+    href: '/production/auto-generate',
+    label: 'Génération Auto.',
+    icon: Sparkles,
+    roles: ['Admin', 'Planning', 'Production'],
+    description: 'Génération automatique des OF'
+  },
+  {
+    href: '/kiosk',
+    label: 'Kiosque',
+    icon: MonitorPlay,
+    roles: ['Admin', 'Planning', 'Production', 'Quality'],
+    description: 'Affichage production'
   },
 ];
 

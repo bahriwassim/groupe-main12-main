@@ -534,7 +534,7 @@ export default function ProductionOrderDetailPage() {
                       >
                         <Image
                           src={item.imageUrl || '/logo-essoukri.jpg'}
-                          alt={item.productName}
+                          alt={item.productName || 'Produit'}
                           fill
                           className="object-cover"
                           sizes="96px"
@@ -593,21 +593,25 @@ export default function ProductionOrderDetailPage() {
                               <span className="text-xs text-muted-foreground">Production:</span>
                               <Badge
                                 variant="secondary"
-                                className={{
-                                  approved: 'bg-green-100 text-green-800',
-                                  rejected: 'bg-red-100 text-red-800',
-                                  pending: 'bg-yellow-100 text-yellow-800',
-                                  null: 'bg-yellow-100 text-yellow-800',
-                                  undefined: 'bg-yellow-100 text-yellow-800'
-                                }[item.productionStatus || 'pending']}
+                                className={
+                                  {
+                                    approved: 'bg-green-100 text-green-800',
+                                    rejected: 'bg-red-100 text-red-800',
+                                    pending: 'bg-yellow-100 text-yellow-800',
+                                    validated: 'bg-green-100 text-green-800',
+                                    in_progress: 'bg-blue-100 text-blue-800'
+                                  }[item.productionStatus || 'pending'] || 'bg-yellow-100 text-yellow-800'
+                                }
                               >
-                                {{
-                                  approved: 'Validé',
-                                  rejected: 'Rejeté',
-                                  pending: 'En attente',
-                                  null: 'En attente',
-                                  undefined: 'En attente'
-                                }[item.productionStatus || 'pending']}
+                                {
+                                  {
+                                    approved: 'Validé',
+                                    rejected: 'Rejeté',
+                                    pending: 'En attente',
+                                    validated: 'Validé',
+                                    in_progress: 'En cours'
+                                  }[item.productionStatus || 'pending'] || 'En attente'
+                                }
                               </Badge>
                               {item.quantityProduced && (
                                 <span className="text-xs text-muted-foreground">({item.quantityProduced} produit)</span>
@@ -621,21 +625,23 @@ export default function ProductionOrderDetailPage() {
                               <span className="text-xs text-muted-foreground">Qualité:</span>
                               <Badge
                                 variant="secondary"
-                                className={{
-                                  approved: 'bg-green-100 text-green-800',
-                                  rejected: 'bg-red-100 text-red-800',
-                                  pending: 'bg-yellow-100 text-yellow-800',
-                                  null: 'bg-yellow-100 text-yellow-800',
-                                  undefined: 'bg-yellow-100 text-yellow-800'
-                                }[item.qualityStatus || 'pending']}
+                                className={
+                                  {
+                                    approved: 'bg-green-100 text-green-800',
+                                    rejected: 'bg-red-100 text-red-800',
+                                    pending: 'bg-yellow-100 text-yellow-800',
+                                    validated: 'bg-green-100 text-green-800'
+                                  }[item.qualityStatus || 'pending'] || 'bg-yellow-100 text-yellow-800'
+                                }
                               >
-                                {{
-                                  approved: 'Validé',
-                                  rejected: 'Rejeté',
-                                  pending: 'En attente',
-                                  null: 'En attente',
-                                  undefined: 'En attente'
-                                }[item.qualityStatus || 'pending']}
+                                {
+                                  {
+                                    approved: 'Validé',
+                                    rejected: 'Rejeté',
+                                    pending: 'En attente',
+                                    validated: 'Validé'
+                                  }[item.qualityStatus || 'pending'] || 'En attente'
+                                }
                               </Badge>
                             </div>
                           )}
