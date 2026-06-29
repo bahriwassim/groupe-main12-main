@@ -19,13 +19,13 @@ const productCategories = [
   'Laboratoire gâteaux tunisiens',
   'Laboratoire salés'
 ] as const;
-import { getProducts, createProduct, updateProduct, getSubCategories, type SubCategory } from '@/lib/supabase-service';
+import { getProducts, createProduct, updateProduct, deleteProduct, getSubCategories, type SubCategory } from '@/lib/supabase-service';
 import type { Product, ProductCategory } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { useRole } from '@/hooks/use-role';
-import { Edit, PlusCircle } from 'lucide-react';
+import { Edit, PlusCircle, Trash2 } from 'lucide-react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -343,9 +343,10 @@ interface ProductCardProps {
   role: string | null;
   onSelect: (product: Product) => void;
   onEdit: (product: Product) => void;
+  onDelete: (product: Product) => void;
 }
 
-const ProductCard = memo(({ product, index, role, onSelect, onEdit }: ProductCardProps) => (
+const ProductCard = memo(({ product, index, role, onSelect, onEdit, onDelete }: ProductCardProps) => (
   <div
     onClick={() => onSelect(product)}
     className="cursor-pointer group"
@@ -378,17 +379,30 @@ const ProductCard = memo(({ product, index, role, onSelect, onEdit }: ProductCar
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-black/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
           {role === 'Admin' && (
-            <Button
-              variant="secondary"
-              size="sm"
-              className="absolute bottom-3 right-3 opacity-0 group-hover:opacity-100 transition-all duration-200 shadow-xl hover:scale-105 text-xs"
-              onClick={(e) => {
-                e.stopPropagation();
-                onEdit(product);
-              }}
-            >
-              <Edit className="h-3 w-3 mr-1" /> Modifier
-            </Button>
+            <div className="absolute bottom-3 right-3 opacity-0 group-hover:opacity-100 transition-all duration-200 flex gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                className="shadow-xl hover:scale-105 text-xs"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onEdit(product);
+                }}
+              >
+                <Edit className="h-3 w-3 mr-1" /> Modifier
+              </Button>
+              <Button
+                variant="destructive"
+                size="sm"
+                className="shadow-xl hover:scale-105 text-xs"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onDelete(product);
+                }}
+              >
+                <Trash2 className="h-3 w-3 mr-1" /> Supprimer
+              </Button>
+            </div>
           )}
         </div>
       </CardHeader>
@@ -501,6 +515,27 @@ export default function ProductCatalog({
     } catch (error) {
       console.error('Error saving product:', error);
       throw error; // Re-throw to let the form handle the error
+    }
+  };
+
+  const handleDeleteProduct = async (product: Product) => {
+    try {
+      if (confirm(`Êtes-vous sûr de vouloir supprimer le produit "${product.name}" ?`)) {
+        await deleteProduct(product.id);
+        await loadProducts();
+        setSelectedProduct(null);
+        toast({
+          title: 'Produit supprimé',
+          description: `Le produit "${product.name}" a été supprimé avec succès.`,
+        });
+      }
+    } catch (error) {
+      console.error('Error deleting product:', error);
+      toast({
+        title: 'Erreur',
+        description: 'Impossible de supprimer le produit. Veuillez réessayer.',
+        variant: 'destructive',
+      });
     }
   };
 
@@ -630,6 +665,7 @@ export default function ProductCatalog({
                 role={role}
                 onSelect={setSelectedProduct}
                 onEdit={handleOpenEditModal}
+                onDelete={handleDeleteProduct}
               />
             ))}
             {filteredProducts.length === 0 && (
@@ -703,14 +739,23 @@ export default function ProductCatalog({
 
                     <DialogFooter className="mt-8 flex gap-3">
                       {role === 'Admin' && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={() => handleOpenEditModal(selectedProduct)}
-                          className="border-2"
-                        >
-                          <Edit className="mr-2 h-4 w-4" /> Modifier
-                        </Button>
+                        <>
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            onClick={() => handleDeleteProduct(selectedProduct)}
+                          >
+                            <Trash2 className="mr-2 h-4 w-4" /> Supprimer
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => handleOpenEditModal(selectedProduct)}
+                            className="border-2"
+                          >
+                            <Edit className="mr-2 h-4 w-4" /> Modifier
+                          </Button>
+                        </>
                       )}
                       <Button
                         type="button"

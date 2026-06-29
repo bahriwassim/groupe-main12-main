@@ -1,5 +1,6 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { hasRouteAccess } from './lib/auth'
 
 /**
  * Check if path is a static asset
@@ -22,7 +23,7 @@ function isPublicPath(pathname: string): boolean {
   if (pathname === '/') return true
   
   // Check other public paths
-  const publicPaths = ['/connexion', '/login', '/register']
+  const publicPaths = ['/connexion', '/login', '/register', '/reset-password']
   return publicPaths.some(path => pathname.startsWith(path))
 }
 
@@ -41,8 +42,6 @@ export async function middleware(request: NextRequest) {
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-
-  console.log('Middleware - Supabase URL:', supabaseUrl ? 'Present' : 'MISSING')
 
   if (!supabaseUrl || !supabaseAnonKey) {
     console.error('Missing Supabase environment variables in middleware')
@@ -102,15 +101,13 @@ export async function middleware(request: NextRequest) {
   )
 
   // Check authentication
-  let session = null
+  let user = null
   try {
-    const { data: { user }, error: userError } = await supabase.auth.getUser()
+    const { data: { user: supabaseUser }, error: userError } = await supabase.auth.getUser()
     if (userError) {
       console.log('Middleware - No user or auth error:', userError.message)
-    } else if (user) {
-      // If we have a user, we consider we have a session for the purpose of this check
-      // (Supabase SSR handles session internally)
-      session = user
+    } else if (supabaseUser) {
+      user = supabaseUser
     }
   } catch (e) {
     console.error('Middleware - Critical auth fetch error:', e)
@@ -122,10 +119,19 @@ export async function middleware(request: NextRequest) {
   response.headers.set('X-XSS-Protection', '1; mode=block')
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
 
-  // Backoffice routes stay reachable by direct URL without forced redirection.
-  // Pages that need authentication should handle the missing session themselves.
-  if (!session) {
-    return response
+  // If not authenticated, redirect to login
+  if (!user) {
+    const loginUrl = new URL('/connexion', request.url)
+    loginUrl.searchParams.set('redirectTo', pathname)
+    return NextResponse.redirect(loginUrl)
+  }
+
+  // Check role permissions
+  const userRole = (user.user_metadata?.role as string) || 'Sales'
+  if (!hasRouteAccess(userRole, pathname)) {
+    // Redirect to dashboard if no access
+    const dashboardUrl = new URL('/dashboard', request.url)
+    return NextResponse.redirect(dashboardUrl)
   }
 
   return response

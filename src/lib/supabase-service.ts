@@ -367,6 +367,25 @@ export async function updateProduct(productId: string, product: Product): Promis
   };
 }
 
+export async function deleteProduct(productId: string): Promise<boolean> {
+  try {
+    const { error } = await supabase
+      .from('products')
+      .delete()
+      .eq('id', productId);
+
+    if (error) {
+      console.error('Erreur lors de la suppression du produit:', error);
+      return false;
+    }
+
+    return true;
+  } catch (error) {
+    console.error('Erreur lors de la suppression du produit:', error);
+    return false;
+  }
+}
+
 // Commandes
 
 export async function getOrders(): Promise<Order[]> {
@@ -454,7 +473,9 @@ export async function getOrders(): Promise<Order[]> {
         quantity: item.quantity,
         unitPrice: item.unit_price,
         total: item.total_price,
-        description: item.description || ''
+        description: item.description || '',
+        packId: item.pack_id,
+        packName: item.pack_name
       })),
       total: order.total_amount,
       discount: order.discount || 0,
@@ -620,7 +641,9 @@ export async function getOrderById(orderId: string): Promise<Order | null> {
         quantity: item.quantity,
         unitPrice: item.unit_price,
         total: item.total_price,
-        description: item.description
+        description: item.description,
+        packId: item.pack_id,
+        packName: item.pack_name
       })) || [],
       total: order.total_amount,
       discount: order.discount || 0,
@@ -1094,7 +1117,9 @@ export async function createOrder(orderData: {
       quantity: item.quantity,
       unit_price: item.unitPrice,
       total_price: item.total,
-      description: item.description
+      description: item.description,
+      pack_id: (item as any).packId,
+      pack_name: (item as any).packName
     }));
 
     const { error: itemsError } = await supabase

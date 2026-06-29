@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import * as z from 'zod';
@@ -27,9 +28,11 @@ const loginSchema = z.object({
 
 type LoginValues = z.infer<typeof loginSchema>;
 
-export default function ConnexionPage() {
+function LoginForm() {
     const [isLoading, setIsLoading] = useState(false);
     const { toast } = useToast();
+    const searchParams = useSearchParams();
+    const redirectTo = searchParams.get('redirectTo') || '/dashboard';
 
     const form = useForm<LoginValues>({
         resolver: zodResolver(loginSchema),
@@ -47,7 +50,7 @@ export default function ConnexionPage() {
                 title: 'Connexion réussie',
                 description: 'Bienvenue sur votre espace de gestion.',
             });
-            window.location.href = '/dashboard';
+            window.location.href = redirectTo;
         } catch {
             toast({
                 title: 'Erreur de connexion',
@@ -148,5 +151,13 @@ export default function ConnexionPage() {
                 </Card>
             </div>
         </div>
+    );
+}
+
+export default function ConnexionPage() {
+    return (
+        <Suspense fallback={<div>Chargement...</div>}>
+            <LoginForm />
+        </Suspense>
     );
 }

@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import {
   Select,
   SelectContent,
@@ -27,11 +27,11 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
-import { CalendarIcon, Search, Trash2, Clock } from 'lucide-react';
+import { CalendarIcon, Search, Trash2, Clock, Package } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
-import { createOrder, getProducts } from '@/lib/supabase-service';
-import type { Product } from '@/lib/types';
+import { createOrder, getProducts, getPacks } from '@/lib/supabase-service';
+import type { Product, Pack } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
 import { Textarea } from '@/components/ui/textarea';
@@ -49,6 +49,8 @@ const orderItemSchema = z.object({
   unitPrice: z.number(),
   total: z.number(),
   description: z.string().optional(),
+  packId: z.string().optional(),
+  packName: z.string().optional(),
 });
 
 // Schéma de validation pour le formulaire complet
@@ -180,31 +182,158 @@ const ProductSelectionModal = ({
   );
 };
 
+// Modal de sélection de packs
+const PackSelectionModal = ({
+  onSelectPack,
+  onOpenChange,
+  products
+}: {
+  onSelectPack: (pack: Pack) => void;
+  onOpenChange: (open: boolean) => void;
+  products: Product[];
+}) => {
+  const [searchTerm, setSearchTerm] = React.useState('');
+  const [packs, setPacks] = React.useState<Pack[]>([]);
+  const [loading, setLoading] = React.useState(true);
+
+  React.useEffect(() => {
+    const loadPacks = async () => {
+      try {
+        const packsData = await getPacks();
+        setPacks(packsData.filter(pack => pack.isActive));
+      } catch (error) {
+        console.error('Erreur lors du chargement des packs:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    loadPacks();
+  }, []);
+
+  const filteredPacks = React.useMemo(() => {
+    const normalizedSearch = searchTerm.toLowerCase().trim();
+    if (!normalizedSearch) return packs;
+
+    return packs.filter((pack) => (
+      pack.name.toLowerCase().includes(normalizedSearch) ||
+      (pack.description?.toLowerCase().includes(normalizedSearch) ?? false)
+    ));
+  }, [packs, searchTerm]);
+
+  const getProductName = (productId: string) => {
+    const product = products.find(p => p.id === productId);
+    return product?.name || productId;
+  };
+
+  return (
+    <DialogContent className="max-w-3xl max-h-[80vh] flex flex-col">
+      <DialogHeader>
+        <DialogTitle>Sélectionner un pack</DialogTitle>
+        <DialogDescription>
+          <Input
+            placeholder="Rechercher un pack par nom..."
+            value={searchTerm}
+            onChange={e => setSearchTerm(e.target.value)}
+            className="mt-4"
+          />
+        </DialogDescription>
+      </DialogHeader>
+      <div className="flex-1 overflow-y-auto p-4">
+        {loading ? (
+          <div className="flex items-center justify-center h-32">
+            <p>Chargement des packs...</p>
+          </div>
+        ) : filteredPacks.length === 0 ? (
+          <div className="flex items-center justify-center h-32">
+            <p className="text-muted-foreground">Aucun pack trouvé</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {filteredPacks.map(pack => (
+              <Card
+                key={pack.id}
+                className="cursor-pointer hover:shadow-lg transition-shadow"
+                onClick={() => {
+                  onSelectPack(pack);
+                  onOpenChange(false);
+                }}
+              >
+                <CardHeader className="p-3 pb-2">
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <Package className="h-5 w-5" />
+                    {pack.name}
+                  </CardTitle>
+                  {pack.description && (
+                    <CardDescription className="text-xs">
+                      {pack.description}
+                    </CardDescription>
+                  )}
+                </CardHeader>
+                <CardContent className="p-3 pt-0">
+                  <div className="text-xs text-muted-foreground mb-2">
+                    <p className="font-medium mb-1">Contient {pack.items.length} produit{pack.items.length > 1 ? 's' : ''} :</p>
+                    <div className="space-y-1">
+                      {pack.items.slice(0, 3).map((item, idx) => (
+                        <p key={idx}>
+                          • {getProductName(item.productId)} × {item.quantity}
+                        </p>
+                      ))}
+                      {pack.items.length > 3 && (
+                        <p>+ {pack.items.length - 3} autre{pack.items.length - 3 > 1 ? 's' : ''}</p>
+                      )}
+                    </div>
+                  </div>
+                </CardContent>
+                <CardFooter className="p-3 pt-0 flex justify-between items-center">
+                  <span className="font-bold text-lg text-primary">
+                    {pack.totalPrice.toFixed(2)} TND
+                  </span>
+                  {pack.discount && pack.discount > 0 && (
+                    <Badge variant="secondary" className="text-xs">
+                      -{pack.discount.toFixed(2)} TND
+                    </Badge>
+                  )}
+                </CardFooter>
+              </Card>
+            ))}
+          </div>
+        )}
+      </div>
+    </DialogContent>
+  );
+};
+
 // Composant principal du formulaire
 export default function OrderForm() {
   const { toast } = useToast();
   const router = useRouter();
   const { user } = useAuth();
   const [isProductModalOpen, setProductModalOpen] = React.useState(false);
+  const [isPackModalOpen, setPackModalOpen] = React.useState(false);
   const [products, setProducts] = React.useState<Product[]>([]);
+  const [packs, setPacks] = React.useState<Pack[]>([]);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
-  // Charger les produits au montage
+  // Charger les produits et packs au montage
   React.useEffect(() => {
-    const loadProducts = async () => {
+    const loadData = async () => {
       try {
-        const productsData = await getProducts();
+        const [productsData, packsData] = await Promise.all([
+          getProducts(),
+          getPacks()
+        ]);
         setProducts(productsData);
+        setPacks(packsData.filter(pack => pack.isActive));
       } catch (error) {
-        console.error('Erreur lors du chargement des produits:', error);
+        console.error('Erreur lors du chargement des données:', error);
         toast({
           title: "Erreur",
-          description: "Impossible de charger les produits",
+          description: "Impossible de charger les produits ou packs",
           variant: "destructive"
         });
       }
     };
-    loadProducts();
+    loadData();
   }, [toast]);
 
   // Initialiser le formulaire avec React Hook Form et Zod
@@ -352,6 +481,30 @@ export default function OrderForm() {
     });
   };
 
+  // Ajouter un pack au formulaire
+  const addPack = (pack: Pack) => {
+    // Calculate the price per item based on the pack's total price
+    // Or use the individual product prices? Let's let the user choose by making the prices customizable!
+    pack.items.forEach(packItem => {
+      const product = products.find(p => p.id === packItem.productId);
+      if (product) {
+        append({
+          productId: product.id,
+          quantity: packItem.quantity,
+          unitPrice: product.price,
+          total: product.price * packItem.quantity,
+          description: '',
+          packId: pack.id,
+          packName: pack.name,
+        });
+      }
+    });
+    toast({
+      title: "Pack ajouté",
+      description: `Le pack "${pack.name}" a été ajouté à la commande`,
+    });
+  };
+
   // Récupérer un produit par son ID
   const getProduct = (productId: string) => products.find((p) => p.id === productId);
 
@@ -369,6 +522,9 @@ export default function OrderForm() {
     <Form {...form}>
       <Dialog open={isProductModalOpen} onOpenChange={setProductModalOpen}>
         <ProductSelectionModal onSelectProduct={addProduct} onOpenChange={setProductModalOpen} />
+      </Dialog>
+      <Dialog open={isPackModalOpen} onOpenChange={setPackModalOpen}>
+        <PackSelectionModal onSelectPack={addPack} onOpenChange={setPackModalOpen} products={products} />
       </Dialog>
 
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
@@ -459,41 +615,76 @@ export default function OrderForm() {
             <FormField
               control={form.control}
               name="deliveryDate"
-              render={({ field }) => (
-                <FormItem className="flex flex-col">
-                  <FormLabel>Date de Livraison *</FormLabel>
-                  <Popover>
-                    <PopoverTrigger asChild>
-                      <FormControl>
-                        <Button
-                          variant={'outline'}
-                          className={cn(
-                            'w-full pl-3 text-left font-normal',
-                            !field.value && 'text-muted-foreground'
-                          )}
-                        >
-                          {field.value ? (
-                            format(field.value, 'dd/MM/yyyy')
-                          ) : (
-                            <span>Choisissez une date</span>
-                          )}
-                          <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                        </Button>
-                      </FormControl>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-auto p-0" align="start">
-                      <Calendar
-                        mode="single"
-                        selected={field.value}
-                        onSelect={field.onChange}
-                        disabled={(date) => date < new Date(new Date().setHours(0, 0, 0, 0))}
-                        initialFocus
-                      />
-                    </PopoverContent>
-                  </Popover>
-                  <FormMessage />
-                </FormItem>
-              )}
+              render={({ field }) => {
+                const [tempDate, setTempDate] = React.useState<Date | undefined>(field.value);
+                const [isPopoverOpen, setIsPopoverOpen] = React.useState(false);
+
+                const handleConfirm = () => {
+                  if (tempDate) {
+                    field.onChange(tempDate);
+                    setIsPopoverOpen(false);
+                  }
+                };
+
+                const handleCancel = () => {
+                  setTempDate(field.value);
+                  setIsPopoverOpen(false);
+                };
+
+                return (
+                  <FormItem className="flex flex-col">
+                    <FormLabel>Date de Livraison *</FormLabel>
+                    <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
+                      <PopoverTrigger asChild>
+                        <FormControl>
+                          <Button
+                            variant={'outline'}
+                            className={cn(
+                              'w-full pl-3 text-left font-normal',
+                              !field.value && 'text-muted-foreground'
+                            )}
+                          >
+                            {field.value ? (
+                              format(field.value, 'dd/MM/yyyy')
+                            ) : (
+                              <span>Choisissez une date</span>
+                            )}
+                            <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                          </Button>
+                        </FormControl>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0" align="start">
+                        <Calendar
+                          mode="single"
+                          selected={tempDate}
+                          onSelect={setTempDate}
+                          disabled={(date) => date < new Date(new Date().setHours(0, 0, 0, 0))}
+                          initialFocus
+                        />
+                        <div className="flex gap-2 p-3 border-t">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={handleCancel}
+                            className="flex-1"
+                          >
+                            Annuler
+                          </Button>
+                          <Button
+                            size="sm"
+                            onClick={handleConfirm}
+                            disabled={!tempDate}
+                            className="flex-1"
+                          >
+                            Confirmer
+                          </Button>
+                        </div>
+                      </PopoverContent>
+                    </Popover>
+                    <FormMessage />
+                  </FormItem>
+                );
+              }}
             />
 
             <FormField
@@ -524,6 +715,15 @@ export default function OrderForm() {
             <div className="space-y-4">
               {fields.map((field, index) => {
                 const product = getProduct(field.productId);
+                // Handle unit price change and recalculate total
+                const handleUnitPriceChange = (newPrice: number) => {
+                  const currentQty = form.getValues(`items.${index}.quantity`) || 1;
+                  update(index, {
+                    ...form.getValues(`items.${index}`),
+                    unitPrice: newPrice,
+                    total: newPrice * currentQty,
+                  });
+                };
                 return (
                   <div key={field.id} className="flex flex-col gap-4 p-4 border rounded-lg bg-muted/30">
                     <div className="flex gap-4 items-start">
@@ -541,6 +741,12 @@ export default function OrderForm() {
                           <FormLabel>Désignation</FormLabel>
                           <p className="font-semibold">{product?.name}</p>
                           <p className="text-xs text-muted-foreground">{product?.category}</p>
+                          {field.packName && (
+                            <Badge variant="outline" className="mt-1 text-xs">
+                              <Package className="h-3 w-3 mr-1" />
+                              {field.packName}
+                            </Badge>
+                          )}
                         </div>
 
                         <div className="flex items-end gap-2">
@@ -552,16 +758,33 @@ export default function OrderForm() {
                               step="any"
                               {...form.register(`items.${index}.quantity`, {
                                 valueAsNumber: true,
-                                onChange: (e) => handleQuantityChange(index, parseFloat(e.target.value) || 1)
+                                onChange: (e) => {
+                                  const newQty = parseFloat(e.target.value) || 1;
+                                  const currentUnitPrice = form.getValues(`items.${index}.unitPrice`);
+                                  update(index, {
+                                    ...form.getValues(`items.${index}`),
+                                    quantity: newQty,
+                                    total: currentUnitPrice * newQty,
+                                  });
+                                }
                               })}
                             />
                           </div>
                           {product && <span className="text-sm pb-2">({product.unit})</span>}
                         </div>
 
-                        <div className="text-right">
-                          <p className="text-sm text-muted-foreground">Prix unitaire</p>
-                          <p className="font-medium">{field.unitPrice.toFixed(2)} TND</p>
+                        <div className="flex items-end gap-2">
+                          <div className="flex-grow">
+                            <FormLabel>Prix unitaire</FormLabel>
+                            <Input
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              value={field.unitPrice}
+                              onChange={(e) => handleUnitPriceChange(parseFloat(e.target.value) || 0)}
+                            />
+                          </div>
+                          <span className="text-sm pb-2 text-muted-foreground">TND</span>
                         </div>
 
                         <div className="text-right">
@@ -584,13 +807,13 @@ export default function OrderForm() {
                     <FormField
                       control={form.control}
                       name={`items.${index}.description`}
-                      render={({ field }) => (
+                      render={({ field: formField }) => (
                         <FormItem>
                           <FormLabel>Description / Personnalisation (optionnel)</FormLabel>
                           <FormControl>
                             <Textarea
                               placeholder="Ajouter une note ou une personnalisation pour cet article..."
-                              {...field}
+                              {...formField}
                             />
                           </FormControl>
                           <FormMessage />
@@ -602,16 +825,26 @@ export default function OrderForm() {
               })}
             </div>
 
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="mt-4"
-              onClick={() => setProductModalOpen(true)}
-            >
-              <Search className="mr-2 h-4 w-4" />
-              Parcourir les produits
-            </Button>
+            <div className="flex gap-2 mt-4">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setProductModalOpen(true)}
+              >
+                <Search className="mr-2 h-4 w-4" />
+                Parcourir les produits
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setPackModalOpen(true)}
+              >
+                <Package className="mr-2 h-4 w-4" />
+                Ajouter un pack
+              </Button>
+            </div>
 
             {form.formState.errors.items && (
               <FormMessage className="mt-2">

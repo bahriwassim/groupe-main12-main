@@ -45,6 +45,9 @@ export interface OrderItem {
   unitPrice: number;
   total: number;
   description?: string;
+  packId?: string; // ID of the pack this item belongs to
+  packItemId?: string; // ID of the pack item (from pack_items table)
+  packName?: string; // Name of the pack for display
 }
 
 export interface StatusChange {

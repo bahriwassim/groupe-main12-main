@@ -13,6 +13,88 @@ export interface User {
     leGourmet?: boolean;
 }
 
+export type UserRole = 'Admin' | 'Sales' | 'Planning' | 'Production' | 'Quality' | 'Accounting';
+
+// Définir les permissions pour chaque rôle
+export const ROLE_PERMISSIONS: Record<UserRole, string[]> = {
+    Admin: [
+        'dashboard',
+        'orders',
+        'products',
+        'packs',
+        'production',
+        'calendar',
+        'notifications',
+        'users',
+        'kiosk'
+    ],
+    Sales: [
+        'dashboard',
+        'orders',
+        'products',
+        'packs',
+        'calendar',
+        'notifications',
+        'kiosk'
+    ],
+    Planning: [
+        'dashboard',
+        'orders',
+        'production',
+        'calendar',
+        'notifications'
+    ],
+    Production: [
+        'dashboard',
+        'production',
+        'notifications'
+    ],
+    Quality: [
+        'dashboard',
+        'production',
+        'notifications'
+    ],
+    Accounting: [
+        'dashboard',
+        'orders',
+        'notifications'
+    ]
+};
+
+// Mapper les routes vers les permissions
+export const ROUTE_PERMISSIONS: Record<string, string> = {
+    '/dashboard': 'dashboard',
+    '/orders': 'orders',
+    '/orders/new': 'orders',
+    '/products': 'products',
+    '/packs': 'packs',
+    '/production': 'production',
+    '/production/production-orders': 'production',
+    '/production/auto-generate': 'production',
+    '/calendar': 'calendar',
+    '/notifications': 'notifications',
+    '/users': 'users',
+    '/kiosk': 'kiosk'
+};
+
+// Vérifier si un rôle a accès à une route
+export function hasRouteAccess(role: string, pathname: string): boolean {
+    const userRole = role as UserRole;
+    const permission = ROUTE_PERMISSIONS[pathname];
+    
+    // Si la route n'est pas dans le mapping, vérifier les sous-routes (ex: /orders/[id])
+    if (!permission) {
+        for (const [route, perm] of Object.entries(ROUTE_PERMISSIONS)) {
+            if (pathname.startsWith(route)) {
+                return ROLE_PERMISSIONS[userRole]?.includes(perm) ?? false;
+            }
+        }
+        return true; // Autoriser par défaut si la route n'est pas définie
+    }
+    
+    return ROLE_PERMISSIONS[userRole]?.includes(permission) ?? false;
+}
+
 export const login = async (email: string, password: string) => {
     const { data, error } = await supabase.auth.signInWithPassword({
         email,

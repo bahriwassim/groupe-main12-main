@@ -70,7 +70,7 @@ const getPaymentTypeLabel = (type?: string) => {
   }
 };
 
-const archivedStatuses = new Set(['livre']);
+const archivedStatuses = new Set(['livre', 'termine', 'Annulé', 'annule']);
 
 interface OrderListProps {
   initialOrders?: Order[];
