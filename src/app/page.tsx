@@ -5,7 +5,6 @@ import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { Preloader, usePreloader } from '@/components/preloader';
 import { useToast } from '@/hooks/use-toast';
-import productPhoto from '../../485651765_690215076909935_2216758146060933195_n.jpg';
 import {
   ArrowRight,
   Award,
@@ -674,7 +673,7 @@ export default function LandingPage() {
             <div className="grid grid-cols-2 gap-6">
               <div className="space-y-6 pt-12">
                 <div className="aspect-square overflow-hidden rounded-3xl border border-amber-200/30 shadow-xl">
-                  <Image src={productPhoto} alt="Pastry Detail" className="h-full w-full object-cover" />
+                  <Image   src="/images/485651765_690215076909935_2216758146060933195_n.jpg" alt="Pastry Detail" className="h-full w-full object-cover" />
                 </div>
                 <div className="aspect-[3/4] overflow-hidden rounded-3xl border border-amber-200/30 shadow-xl">
                   <Image src="https://images.unsplash.com/photo-1509440159596-0249088772ff?q=80&w=2070&auto=format&fit=crop" alt="Viennoiseries artisanales" className="h-full w-full object-cover" />
