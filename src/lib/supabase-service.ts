@@ -392,34 +392,10 @@ export async function getOrders(): Promise<Order[]> {
   try {
     console.log('🔍 Récupération des commandes...');
 
-    // Requête SIMPLIFIÉE
+    // Requête SIMPLIFIÉE - select all columns to avoid missing column errors
     const { data, error } = await supabase
       .from('orders')
-      .select(`
-        id,
-        order_number,
-        customer_id,
-        status,
-        delivery_date,
-        delivery_time,
-        total_amount,
-        discount,
-        advance,
-        second_advance,
-        remaining_amount,
-        payment_type,
-        needs_invoice,
-        notes,
-        created_at,
-        updated_at,
-        created_by,
-        sipa,
-        std,
-        space,
-        superb,
-        le_gourmet,
-        department
-      `)
+      .select('*')
       .order('created_at', { ascending: false });
 
     if (error) {
@@ -490,8 +466,11 @@ export async function getOrders(): Promise<Order[]> {
       std: order.std,
       space: order.space,
       superb: order.superb,
-      leGourmet: order.le_gourmet,
-      department: order.department
+      leGourmet: order.leGourmet,
+      department: order.department,
+      deliveryType: order.delivery_type,
+      pickupLocation: order.pickup_location,
+      deliveryAddress: order.delivery_address
     }));
 
   } catch (error: any) {
@@ -659,7 +638,10 @@ export async function getOrderById(orderId: string): Promise<Order | null> {
       space: order.space,
       superb: order.superb,
       leGourmet: order.le_gourmet,
-      department: order.department
+      department: order.department,
+      deliveryType: order.delivery_type,
+      pickupLocation: order.pickup_location,
+      deliveryAddress: order.delivery_address
     };
   } catch (error) {
     console.error('Erreur getOrderById:', error);
@@ -686,30 +668,7 @@ export async function getValidatedOrders(): Promise<Order[]> {
   const { data, error } = await supabase
     .from('orders')
     .select(`
-      id,
-      order_number,
-      customer_id,
-      status,
-      delivery_date,
-      delivery_time,
-      total_amount,
-      discount,
-      advance,
-      second_advance,
-      remaining_amount,
-      payment_type,
-      needs_invoice,
-      notes,
-      created_at,
-      updated_at,
-      created_by,
-      lab_delivery_hours,
-      sipa,
-      std,
-      space,
-      superb,
-      le_gourmet,
-      department,
+      *,
       order_items(
         id,
         product_id,
@@ -770,12 +729,16 @@ export async function getValidatedOrders(): Promise<Order[]> {
     paymentType: order.payment_type as PaymentType,
     needsInvoice: order.needs_invoice || false,
     notes: order.notes,
+    createdBy: order.created_by || undefined,
     sipa: order.sipa,
     std: order.std,
     space: order.space,
     superb: order.superb,
     leGourmet: order.le_gourmet,
-    department: order.department
+    department: order.department,
+    deliveryType: order.delivery_type,
+    pickupLocation: order.pickup_location,
+    deliveryAddress: order.delivery_address
   })) || [];
 }
 
@@ -1007,6 +970,9 @@ export async function createOrder(orderData: {
   superb?: boolean;
   leGourmet?: boolean;
   department?: string;
+  deliveryType?: 'pickup' | 'delivery';
+  pickupLocation?: 'salon_de_the' | 'point_de_vente_akouda';
+  deliveryAddress?: string;
 }): Promise<Order | null> {
   try {
     // 1. Business Compliance Safeguard
@@ -1087,7 +1053,10 @@ export async function createOrder(orderData: {
       space: orderData.space,
       superb: orderData.superb,
       le_gourmet: orderData.leGourmet,
-      department: orderData.department
+      department: orderData.department,
+      delivery_type: orderData.deliveryType,
+      pickup_location: orderData.pickupLocation,
+      delivery_address: orderData.deliveryAddress
     };
 
     console.log('🔍 Création commande avec données:', orderInsertData);
@@ -1175,7 +1144,10 @@ export async function createOrder(orderData: {
       space: orderData.space,
       superb: orderData.superb,
       leGourmet: orderData.leGourmet,
-      department: orderData.department
+      department: orderData.department,
+      deliveryType: orderData.deliveryType,
+      pickupLocation: orderData.pickupLocation,
+      deliveryAddress: orderData.deliveryAddress
     };
 
     // Créer une notification de succès (en arrière-plan)

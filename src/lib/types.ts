@@ -92,6 +92,9 @@ export interface Order {
   superb?: boolean;
   leGourmet?: boolean;
   department?: string;
+  deliveryType?: 'pickup' | 'delivery';
+  pickupLocation?: 'salon_de_the' | 'point_de_vente_akouda';
+  deliveryAddress?: string;
 }
 
 // Nouveaux types pour la validation de production

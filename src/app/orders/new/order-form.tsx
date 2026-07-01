@@ -72,6 +72,22 @@ const formSchema = z.object({
   needsInvoice: z.boolean().default(false),
   notes: z.string().optional(),
   department: z.enum(['01', '02', '03', '04', '05']).optional(),
+  deliveryType: z.enum(['pickup', 'delivery']),
+  pickupLocation: z.enum(['salon_de_the', 'point_de_vente_akouda']).optional(),
+  deliveryAddress: z.string().optional(),
+}).refine((data) => {
+  // Si livraison, l'adresse est obligatoire
+  if (data.deliveryType === 'delivery') {
+    return data.deliveryAddress && data.deliveryAddress.trim().length > 0;
+  }
+  // Si retrait, le lieu est obligatoire
+  if (data.deliveryType === 'pickup') {
+    return !!data.pickupLocation;
+  }
+  return true;
+}, {
+  message: "Veuillez renseigner les informations de livraison/retrait",
+  path: ['deliveryType'],
 });
 
 type OrderFormValues = z.infer<typeof formSchema>;
@@ -357,6 +373,9 @@ export default function OrderForm() {
       hasDiscount: false,
       hasSecondAdvance: false,
       department: undefined,
+      deliveryType: 'pickup',
+      pickupLocation: 'salon_de_the',
+      deliveryAddress: '',
     },
   });
 
@@ -391,31 +410,34 @@ export default function OrderForm() {
 
       // Préparer les données de commande
     const orderData = {
-      clientId: 'new',
-      clientName: data.clientName,
-      clientPhone: data.clientPhone,
-      clientPhone2: data.clientPhone2,
-      clientTaxId: data.clientTaxId,
-      clientAddress: data.clientAddress,
-      deliveryDate: data.deliveryDate,
-      deliveryTime: data.deliveryTime,
-      items: data.items,
-      total,
-      discount: data.hasDiscount ? (data.discount || 0) : 0,
-      advance: data.advance || 0,
-      secondAdvance: data.hasSecondAdvance ? (data.secondAdvance || 0) : 0,
-      paymentType: data.paymentType,
-      needsInvoice: data.needsInvoice,
-      notes: data.notes,
-      createdByName,
-      createdByEmail,
-      sipa: data.department === '01',
-      std: data.department === '02',
-      space: data.department === '03',
-      superb: data.department === '04',
-      leGourmet: data.department === '05',
-      department: data.department
-    };
+        clientId: 'new',
+        clientName: data.clientName,
+        clientPhone: data.clientPhone,
+        clientPhone2: data.clientPhone2,
+        clientTaxId: data.clientTaxId,
+        clientAddress: data.clientAddress,
+        deliveryDate: data.deliveryDate,
+        deliveryTime: data.deliveryTime,
+        items: data.items,
+        total,
+        discount: data.hasDiscount ? (data.discount || 0) : 0,
+        advance: data.advance || 0,
+        secondAdvance: data.hasSecondAdvance ? (data.secondAdvance || 0) : 0,
+        paymentType: data.paymentType,
+        needsInvoice: data.needsInvoice,
+        notes: data.notes,
+        createdByName,
+        createdByEmail,
+        sipa: data.department === '01',
+        std: data.department === '02',
+        space: data.department === '03',
+        superb: data.department === '04',
+        leGourmet: data.department === '05',
+        department: data.department,
+        deliveryType: data.deliveryType,
+        pickupLocation: data.pickupLocation,
+        deliveryAddress: data.deliveryAddress
+      };
 
       console.log('📋 Données du formulaire:', data);
       console.log('📦 Données envoyées à createOrder:', orderData);
@@ -611,98 +633,162 @@ export default function OrderForm() {
           <CardHeader>
             <CardTitle>Détails de Livraison</CardTitle>
           </CardHeader>
-          <CardContent className="grid md:grid-cols-2 gap-6">
-            <FormField
-              control={form.control}
-              name="deliveryDate"
-              render={({ field }) => {
-                const [tempDate, setTempDate] = React.useState<Date | undefined>(field.value);
-                const [isPopoverOpen, setIsPopoverOpen] = React.useState(false);
+          <CardContent className="space-y-6">
+            <div className="grid md:grid-cols-2 gap-6">
+              <FormField
+                control={form.control}
+                name="deliveryDate"
+                render={({ field }) => {
+                  const [tempDate, setTempDate] = React.useState<Date | undefined>(field.value);
+                  const [isPopoverOpen, setIsPopoverOpen] = React.useState(false);
 
-                const handleConfirm = () => {
-                  if (tempDate) {
-                    field.onChange(tempDate);
+                  const handleConfirm = () => {
+                    if (tempDate) {
+                      field.onChange(tempDate);
+                      setIsPopoverOpen(false);
+                    }
+                  };
+
+                  const handleCancel = () => {
+                    setTempDate(field.value);
                     setIsPopoverOpen(false);
-                  }
-                };
+                  };
 
-                const handleCancel = () => {
-                  setTempDate(field.value);
-                  setIsPopoverOpen(false);
-                };
+                  return (
+                    <FormItem className="flex flex-col">
+                      <FormLabel>Date de Livraison *</FormLabel>
+                      <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
+                        <PopoverTrigger asChild>
+                          <FormControl>
+                            <Button
+                              variant={'outline'}
+                              className={cn(
+                                'w-full pl-3 text-left font-normal',
+                                !field.value && 'text-muted-foreground'
+                              )}
+                            >
+                              {field.value ? (
+                                format(field.value, 'dd/MM/yyyy')
+                              ) : (
+                                <span>Choisissez une date</span>
+                              )}
+                              <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                            </Button>
+                          </FormControl>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0" align="start">
+                          <Calendar
+                            mode="single"
+                            selected={tempDate}
+                            onSelect={setTempDate}
+                            disabled={(date) => date < new Date(new Date().setHours(0, 0, 0, 0))}
+                            initialFocus
+                          />
+                          <div className="flex gap-2 p-3 border-t">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={handleCancel}
+                              className="flex-1"
+                            >
+                              Annuler
+                            </Button>
+                            <Button
+                              size="sm"
+                              onClick={handleConfirm}
+                              disabled={!tempDate}
+                              className="flex-1"
+                            >
+                              Confirmer
+                            </Button>
+                          </div>
+                        </PopoverContent>
+                      </Popover>
+                      <FormMessage />
+                    </FormItem>
+                  );
+                }}
+              />
 
-                return (
-                  <FormItem className="flex flex-col">
-                    <FormLabel>Date de Livraison *</FormLabel>
-                    <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
-                      <PopoverTrigger asChild>
-                        <FormControl>
-                          <Button
-                            variant={'outline'}
-                            className={cn(
-                              'w-full pl-3 text-left font-normal',
-                              !field.value && 'text-muted-foreground'
-                            )}
-                          >
-                            {field.value ? (
-                              format(field.value, 'dd/MM/yyyy')
-                            ) : (
-                              <span>Choisissez une date</span>
-                            )}
-                            <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                          </Button>
-                        </FormControl>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-auto p-0" align="start">
-                        <Calendar
-                          mode="single"
-                          selected={tempDate}
-                          onSelect={setTempDate}
-                          disabled={(date) => date < new Date(new Date().setHours(0, 0, 0, 0))}
-                          initialFocus
-                        />
-                        <div className="flex gap-2 p-3 border-t">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={handleCancel}
-                            className="flex-1"
-                          >
-                            Annuler
-                          </Button>
-                          <Button
-                            size="sm"
-                            onClick={handleConfirm}
-                            disabled={!tempDate}
-                            className="flex-1"
-                          >
-                            Confirmer
-                          </Button>
-                        </div>
-                      </PopoverContent>
-                    </Popover>
+              <FormField
+                control={form.control}
+                name="deliveryTime"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Heure de Livraison</FormLabel>
+                    <FormControl>
+                      <div className="relative">
+                        <Clock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Input type="time" className="pl-10" {...field} />
+                      </div>
+                    </FormControl>
                     <FormMessage />
                   </FormItem>
-                );
-              }}
-            />
+                )}
+              />
+            </div>
 
-            <FormField
-              control={form.control}
-              name="deliveryTime"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Heure de Livraison</FormLabel>
-                  <FormControl>
-                    <div className="relative">
-                      <Clock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                      <Input type="time" className="pl-10" {...field} />
-                    </div>
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
+            <div className="grid md:grid-cols-2 gap-6">
+              <FormField
+                control={form.control}
+                name="deliveryType"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Type de réception</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Choisissez le type de réception" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="pickup">Retrait sur place</SelectItem>
+                        <SelectItem value="delivery">Livraison à l'adresse</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              {form.watch('deliveryType') === 'pickup' ? (
+                <FormField
+                  control={form.control}
+                  name="pickupLocation"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Lieu de retrait</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Choisissez le lieu de retrait" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="salon_de_the">Salon de thé</SelectItem>
+                          <SelectItem value="point_de_vente_akouda">Point de vente Akouda</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              ) : (
+                <FormField
+                  control={form.control}
+                  name="deliveryAddress"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Adresse de livraison</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Entrez l'adresse complète de livraison" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
               )}
-            />
+            </div>
           </CardContent>
         </Card>
 

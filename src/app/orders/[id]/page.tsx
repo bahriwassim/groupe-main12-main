@@ -527,74 +527,94 @@ export default function OrderDetailsPage() {
       `;
 
       element.innerHTML = `
-        <div style="text-align: center; margin-bottom: 30px;">
-          <div style="margin-bottom: 15px;">
-            <img src="/logo-essoukri.jpg" alt="ESSOUKRI - Artisans Pâtissiers depuis 1955" style="max-width: 300px; height: auto; margin: 0 auto; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.1);" />
+        <div style="padding: 15px 20px; font-family: Arial, sans-serif; font-size: 12px; color: #000; max-width: 800px; margin: 0 auto;">
+          <!-- Header avec logo et titre -->
+          <div style="text-align: center; margin-bottom: 12px;">
+            <div style="margin-bottom: 8px;">
+              <img src="/logo-essoukri.jpg" alt="ESSOUKRI - Artisans Pâtissiers depuis 1955" style="max-width: 180px; height: auto; margin: 0 auto;" />
+            </div>
+            <h1 style="margin: 6px 0 0 0; font-size: 20px; color: #1f2937;">Bon de Commande</h1>
+            <p style="margin: 2px 0; font-size: 13px; color: #6b7280;">N° ${order.orderNumber}</p>
           </div>
-          <h1 style="margin: 10px 0 0 0; font-size: 28px; color: #1f2937;">Bon de Commande</h1>
-          <p style="margin: 5px 0; font-size: 16px; color: #6b7280;">N° ${order.orderNumber}</p>
-        </div>
 
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 30px;">
-          <div>
-            <strong>Date de commande:</strong> ${format(order.orderDate, 'dd/MM/yyyy')}<br>
-            <strong>Date de livraison:</strong> ${format(order.deliveryDate, 'dd/MM/yyyy')}${order.deliveryTime ? ` à ${order.deliveryTime}` : ''}<br>
-            <strong>Statut:</strong> ${dbToLabel[order.status] || order.status}<br>
-            <strong>Passée par:</strong> ${createdByName}<br>
-            <strong>Email:</strong> ${createdByEmail}
+          <!-- Infos commande et client sur la même ligne -->
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 18px;">
+            <div style="line-height: 1.8; padding: 12px; background-color: #fafafa; border-radius: 6px;">
+              <div style="font-size: 14px; font-weight: bold; margin-bottom: 8px; color: #1f2937; border-bottom: 2px solid #e5e7eb; padding-bottom: 4px;">Détails de la Commande</div>
+              <div style="font-size: 13px;"><span style="color: #6b7280;">Date de commande:</span> <strong style="color: #111827;">${format(order.orderDate, 'dd/MM/yyyy')}</strong></div>
+              <div style="font-size: 13px;"><span style="color: #6b7280;">Date de livraison:</span> <strong style="color: #111827;">${format(order.deliveryDate, 'dd/MM/yyyy')}${order.deliveryTime ? ` à ${order.deliveryTime}` : ''}</strong></div>
+              <div style="font-size: 13px;"><span style="color: #6b7280;">Statut:</span> <strong style="color: #059669;">${dbToLabel[order.status] || order.status}</strong></div>
+              <div style="font-size: 13px;"><span style="color: #6b7280;">Passée par:</span> ${createdByName}</div>
+              <div style="font-size: 13px;"><span style="color: #6b7280;">Email:</span> ${createdByEmail}</div>
+            </div>
+            <div style="line-height: 1.8; padding: 12px; background-color: #fafafa; border-radius: 6px;">
+              <div style="font-size: 14px; font-weight: bold; margin-bottom: 8px; color: #1f2937; border-bottom: 2px solid #e5e7eb; padding-bottom: 4px;">Client</div>
+              <div style="font-size: 15px; font-weight: bold; color: #111827;">${client.name || 'N/A'}</div>
+              <div style="font-size: 13px;"><span style="color: #6b7280;">Contact:</span> ${client.contact || 'N/A'}</div>
+              <div style="font-size: 13px;"><span style="color: #6b7280;">Adresse:</span> ${client.address || 'N/A'}</div>
+            </div>
           </div>
-          <div>
-            <strong>Total:</strong> ${order.total.toFixed(2)} TND<br>
-            <strong>Avance:</strong> ${order.advance.toFixed(2)} TND<br>
-            <strong>Reste:</strong> ${order.remaining.toFixed(2)} TND
+
+          <!-- Mode de réception -->
+          <div style="margin-bottom: 18px; padding: 15px; border: 2px solid #d1d5db; border-radius: 8px; background-color: #ffffff;">
+            <div style="font-size: 15px; font-weight: bold; margin-bottom: 10px; color: #1f2937; text-transform: uppercase; letter-spacing: 0.5px;">Mode de Réception</div>
+            <div style="font-size: 14px; margin-bottom: 6px;"><strong style="color: #111827; font-size: 15px;">${order.deliveryType === 'delivery' ? "Livraison à l'adresse" : 'Retrait sur place'}</strong></div>
+            ${order.deliveryType === 'pickup' ? `
+              <div style="font-size: 13px; color: #4b5563;"><span style="font-weight: bold; color: #374151;">Lieu de retrait:</span> ${order.pickupLocation === 'salon_de_the' ? 'Salon de thé' : 'Point de vente Akouda'}</div>
+            ` : order.deliveryAddress ? `
+              <div style="font-size: 13px; color: #4b5563;"><span style="font-weight: bold; color: #374151;">Adresse de livraison:</span> ${order.deliveryAddress}</div>
+            ` : ''}
           </div>
-        </div>
 
-        <div style="margin-bottom: 30px; padding: 15px; border: 1px solid #ddd; border-radius: 5px;">
-          <h3 style="margin-top: 0;">Informations Client</h3>
-          <strong style="font-size: 14px;">${client.name || 'N/A'}</strong><br>
-          ${client.contact || 'N/A'}<br>
-          ${client.address || 'N/A'}
-        </div>
+          <!-- Tableau des produits -->
+          <table style="width: 100%; border-collapse: collapse; margin-bottom: 12px;">
+            <thead>
+              <tr style="background-color: #f3f4f6;">
+                <th style="border: 1px solid #ddd; padding: 5px; text-align: left; font-size: 11px;">Produit</th>
+                <th style="border: 1px solid #ddd; padding: 5px; text-align: left; font-size: 11px;">Description</th>
+                <th style="border: 1px solid #ddd; padding: 5px; text-align: center; font-size: 11px;">Quantité</th>
+                <th style="border: 1px solid #ddd; padding: 5px; text-align: right; font-size: 11px;">Prix Unitaire</th>
+                <th style="border: 1px solid #ddd; padding: 5px; text-align: right; font-size: 11px;">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${order.items.map(item => {
+                const product = getProduct(item.productId);
+                return `
+                  <tr>
+                    <td style="border: 1px solid #ddd; padding: 5px; font-size: 11px;">${product?.name || item.productId}</td>
+                    <td style="border: 1px solid #ddd; padding: 5px; font-size: 11px;">${item.description || '-'}</td>
+                    <td style="border: 1px solid #ddd; padding: 5px; text-align: center; font-size: 11px;">${item.quantity} ${product?.unit || ''}</td>
+                    <td style="border: 1px solid #ddd; padding: 5px; text-align: right; font-size: 11px;">${item.unitPrice.toFixed(2)} TND</td>
+                    <td style="border: 1px solid #ddd; padding: 5px; text-align: right; font-size: 11px;">${item.total.toFixed(2)} TND</td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
 
-        <table style="width: 100%; border-collapse: collapse; margin-bottom: 30px;">
-          <thead>
-            <tr style="background-color: #f8f9fa;">
-              <th style="border: 1px solid #ddd; padding: 8px; text-align: left;">Produit</th>
-              <th style="border: 1px solid #ddd; padding: 8px; text-align: left;">Description</th>
-              <th style="border: 1px solid #ddd; padding: 8px; text-align: left;">Quantité</th>
-              <th style="border: 1px solid #ddd; padding: 8px; text-align: left;">Prix Unitaire</th>
-              <th style="border: 1px solid #ddd; padding: 8px; text-align: left;">Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${order.items.map(item => {
-              const product = getProduct(item.productId);
-              return `
-                <tr>
-                  <td style="border: 1px solid #ddd; padding: 8px;">${product?.name || item.productId}</td>
-                  <td style="border: 1px solid #ddd; padding: 8px;">${item.description || '-'}</td>
-                  <td style="border: 1px solid #ddd; padding: 8px;">${item.quantity} ${product?.unit || ''}</td>
-                  <td style="border: 1px solid #ddd; padding: 8px;">${item.unitPrice.toFixed(2)} TND</td>
-                  <td style="border: 1px solid #ddd; padding: 8px;">${item.total.toFixed(2)} TND</td>
-                </tr>
-              `;
-            }).join('')}
-          </tbody>
-        </table>
+          <!-- Totaux à droite -->
+          <div style="text-align: right; margin-top: 10px; font-size: 12px; line-height: 1.5;">
+            <div><strong>Sous-total:</strong> ${(order.total + (order.discount || 0)).toFixed(2)} TND</div>
+            ${order.discount > 0 ? `<div style="color: #dc2626;"><strong>Remise:</strong> -${order.discount.toFixed(2)} TND</div>` : ''}
+            <div style="font-size: 14px; border-top: 1px solid #000; padding-top: 3px; margin-top: 3px;"><strong>Total:</strong> ${order.total.toFixed(2)} TND</div>
+            <div><strong>Avance:</strong> ${order.advance.toFixed(2)} TND</div>
+            ${order.secondAdvance > 0 ? `<div><strong>2ème Avance:</strong> ${order.secondAdvance.toFixed(2)} TND</div>` : ''}
+            <div style="font-size: 14px; font-weight: bold; color: #2563eb; margin-top: 3px;"><strong>Reste à payer:</strong> ${order.remaining.toFixed(2)} TND</div>
+          </div>
 
-        <div style="text-align: right; margin-top: 20px; font-size: 14px;">
-          <div style="margin-bottom: 10px;"><strong>Sous-total: ${order.total + (order.discount || 0)} TND</strong></div>
-          ${order.discount > 0 ? `<div style="margin-bottom: 10px; color: #dc2626;"><strong>Remise: -${order.discount.toFixed(2)} TND</strong></div>` : ''}
-          <div style="margin-bottom: 10px; font-size: 16px; border-top: 1px solid #000; padding-top: 5px;"><strong>Total: ${order.total.toFixed(2)} TND</strong></div>
-          <div style="margin-bottom: 10px;">Avance: ${order.advance.toFixed(2)} TND</div>
-          ${order.secondAdvance > 0 ? `<div style="margin-bottom: 10px;">2ème Avance: ${order.secondAdvance.toFixed(2)} TND</div>` : ''}
-          <div style="font-size: 16px; font-weight: bold; color: #2563eb;"><strong>Reste à payer: ${order.remaining.toFixed(2)} TND</strong></div>
-        </div>
+          <!-- Note importante -->
+          <div style="margin-top: 18px; padding: 10px; border: 1px solid #e5e7eb; border-radius: 6px; background-color: #f9fafb;">
+            <p style="margin: 0; font-size: 11px; color: #374151; line-height: 1.4;">
+              <strong>Important:</strong> Veuillez contrôler votre commande, tant en qualité qu'en quantité, avant sa réception. Assurez-vous que celle-ci est conforme à votre demande. Toute réclamation formulée après la livraison ne pourra être prise en considération.
+            </p>
+          </div>
 
-        <div style="margin-top: 50px; text-align: center; font-size: 10px; color: #666;">
-          <p>Merci de votre confiance - Essoukri Pâtisserie</p>
-          <p>Ce document a été généré automatiquement le ${new Date().toLocaleDateString('fr-FR')}</p>
+          <!-- Footer -->
+          <div style="margin-top: 15px; text-align: center; font-size: 9px; color: #666;">
+            <p>Merci de votre confiance - Essoukri Pâtisserie</p>
+            <p>Ce document a été généré automatiquement le ${new Date().toLocaleDateString('fr-FR')}</p>
+          </div>
         </div>
       `;
 
@@ -1124,9 +1144,26 @@ export default function OrderDetailsPage() {
                   <span className="font-medium">{order.deliveryTime}</span>
                 </div>
               )}
-              {client && (
+              <div className="text-sm">
+                <span className="text-muted-foreground">Mode: </span>
+                <span className="font-medium">{order.deliveryType === 'delivery' ? "Livraison à l'adresse" : 'Retrait sur place'}</span>
+              </div>
+              {order.deliveryType === 'pickup' ? (
                 <div className="text-sm">
-                  <span className="text-muted-foreground">Adresse: </span>
+                  <span className="text-muted-foreground">Lieu: </span>
+                  <span className="font-medium">{order.pickupLocation === 'salon_de_the' ? 'Salon de thé' : 'Point de vente Akouda'}</span>
+                </div>
+              ) : (
+                order.deliveryAddress && (
+                  <div className="text-sm">
+                    <span className="text-muted-foreground">Adresse de livraison: </span>
+                    <span className="font-medium">{order.deliveryAddress}</span>
+                  </div>
+                )
+              )}
+              {client && order.deliveryType !== 'delivery' && (
+                <div className="text-sm">
+                  <span className="text-muted-foreground">Adresse client: </span>
                   <span>{client.address}</span>
                 </div>
               )}
