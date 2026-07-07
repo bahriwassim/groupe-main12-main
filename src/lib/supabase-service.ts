@@ -24,7 +24,7 @@ export async function getClients(): Promise<Client[]> {
     id: customer.id,
     name: customer.name,
     taxId: customer.tax_id || '',
-    contact: customer.contact || customer.name,
+    contact: customer.contact || '',
     phone: customer.phone || '',
     phone2: customer.phone2 || '',
     address: customer.address || ''

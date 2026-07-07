@@ -505,6 +505,63 @@ export default function OrderDetailsPage() {
     }
   };
 
+  // Fonction pour convertir un nombre en lettres en français
+  const numberToWords = (num: number): string => {
+    const ones = ['', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze', 'douze', 'treize', 'quatorze', 'quinze', 'seize', 'dix-sept', 'dix-huit', 'dix-neuf'];
+    const tens = ['', '', 'vingt', 'trente', 'quarante', 'cinquante', 'soixante', 'soixante', 'quatre-vingt', 'quatre-vingt'];
+
+    const convertLessThanOneHundred = (n: number): string => {
+      if (n < 20) return ones[n];
+      let result = tens[Math.floor(n / 10)];
+      const remainder = n % 10;
+      if (remainder > 0) {
+        if (Math.floor(n / 10) === 7 || Math.floor(n / 10) === 9) {
+          result += '-' + ones[10 + remainder];
+        } else {
+          result += (remainder === 1 && Math.floor(n / 10) > 1 ? '-et-' : '-') + ones[remainder];
+        }
+      }
+      return result;
+    };
+
+    const convertLessThanOneThousand = (n: number): string => {
+      if (n < 100) return convertLessThanOneHundred(n);
+      let result = n >= 200 ? ones[Math.floor(n / 100)] + ' cent' : 'cent';
+      const remainder = n % 100;
+      if (remainder > 0) {
+        if (n >= 200) {
+          result += 's ' + convertLessThanOneHundred(remainder);
+        } else {
+          result += ' ' + convertLessThanOneHundred(remainder);
+        }
+      } else if (n >= 200) {
+        result += 's';
+      }
+      return result;
+    };
+
+    const dinars = Math.floor(num);
+    const millimes = Math.round((num - dinars) * 1000);
+
+    let dinarsWords = '';
+    if (dinars === 0) {
+      dinarsWords = 'zéro';
+    } else if (dinars < 1000) {
+      dinarsWords = convertLessThanOneThousand(dinars);
+    } else {
+      const thousands = Math.floor(dinars / 1000);
+      const remainder = dinars % 1000;
+      dinarsWords = (thousands > 1 ? convertLessThanOneThousand(thousands) + ' mille' : 'mille') + (remainder > 0 ? ' ' + convertLessThanOneThousand(remainder) : '');
+    }
+
+    let millimesStr = '';
+    if (millimes > 0) {
+      millimesStr = ' et ' + (millimes === 1 ? 'un millime' : convertLessThanOneThousand(millimes) + ' millimes');
+    }
+
+    return dinarsWords + ' dinar' + (dinars > 1 ? 's' : '') + millimesStr;
+  };
+
   const handleDownload = async (shouldPrint = false) => {
     if (!order || !client) return;
 
@@ -542,29 +599,34 @@ export default function OrderDetailsPage() {
             <div style="line-height: 1.8; padding: 12px; background-color: #fafafa; border-radius: 6px;">
               <div style="font-size: 14px; font-weight: bold; margin-bottom: 8px; color: #1f2937; border-bottom: 2px solid #e5e7eb; padding-bottom: 4px;">Détails de la Commande</div>
               <div style="font-size: 13px;"><span style="color: #6b7280;">Date de commande:</span> <strong style="color: #111827;">${format(order.orderDate, 'dd/MM/yyyy')}</strong></div>
-              <div style="font-size: 13px;"><span style="color: #6b7280;">Date de livraison:</span> <strong style="color: #111827;">${format(order.deliveryDate, 'dd/MM/yyyy')}${order.deliveryTime ? ` à ${order.deliveryTime}` : ''}</strong></div>
+              <div style="font-size: 13px;"><span style="color: #6b7280;">Date de livraison:</span> <strong style="color: #111827;">${format(order.deliveryDate, 'dd/MM/yyyy')}</strong></div>
+              ${order.deliveryTime ? `<div style="font-size: 13px;"><span style="color: #6b7280;">Heure de livraison:</span> <strong style="color: #111827;">${order.deliveryTime}</strong></div>` : ''}
               <div style="font-size: 13px;"><span style="color: #6b7280;">Statut:</span> <strong style="color: #059669;">${dbToLabel[order.status] || order.status}</strong></div>
-              <div style="font-size: 13px;"><span style="color: #6b7280;">Passée par:</span> ${createdByName}</div>
+              <div style="font-size: 13px;"><span style="color: #6b7280;">Suivi par:</span> ${createdByName}</div>
               <div style="font-size: 13px;"><span style="color: #6b7280;">Email:</span> ${createdByEmail}</div>
             </div>
             <div style="line-height: 1.8; padding: 12px; background-color: #fafafa; border-radius: 6px;">
               <div style="font-size: 14px; font-weight: bold; margin-bottom: 8px; color: #1f2937; border-bottom: 2px solid #e5e7eb; padding-bottom: 4px;">Client</div>
-              <div style="font-size: 15px; font-weight: bold; color: #111827;">${client.name || 'N/A'}</div>
-              <div style="font-size: 13px;"><span style="color: #6b7280;">Contact:</span> ${client.contact || 'N/A'}</div>
-              <div style="font-size: 13px;"><span style="color: #6b7280;">Adresse:</span> ${client.address || 'N/A'}</div>
+              <div style="font-size: 15px; font-weight: bold; color: #111827;">${client?.name || order.clientName || 'N/A'}</div>
+              <div style="font-size: 13px;"><span style="color: #6b7280;">Téléphone:</span> ${client?.phone || order.clientPhone || client?.contact || 'N/A'}</div>
+              ${client?.phone2 || order.clientPhone2 ? `<div style="font-size: 13px;"><span style="color: #6b7280;">Téléphone 2:</span> ${client?.phone2 || order.clientPhone2 || ''}</div>` : ''}
+              <div style="font-size: 13px;"><span style="color: #6b7280;">Adresse:</span> ${client?.address || order.clientAddress || 'N/A'}</div>
             </div>
           </div>
 
-          <!-- Mode de réception -->
+          <!-- Lieux de réception -->
           <div style="margin-bottom: 18px; padding: 15px; border: 2px solid #d1d5db; border-radius: 8px; background-color: #ffffff;">
-            <div style="font-size: 15px; font-weight: bold; margin-bottom: 10px; color: #1f2937; text-transform: uppercase; letter-spacing: 0.5px;">Mode de Réception</div>
-            <div style="font-size: 14px; margin-bottom: 6px;"><strong style="color: #111827; font-size: 15px;">${order.deliveryType === 'delivery' ? "Livraison à l'adresse" : 'Retrait sur place'}</strong></div>
+            <div style="font-size: 15px; font-weight: bold; margin-bottom: 10px; color: #1f2937; text-transform: uppercase; letter-spacing: 0.5px;">Lieux de réception</div>
+            <div style="font-size: 14px; margin-bottom: 6px;"><strong style="color: #111827; font-size: 15px;">${order.deliveryType === 'delivery' ? "Adresse de livraison" : 'Réception dans nos locaux'}</strong></div>
             ${order.deliveryType === 'pickup' ? `
-              <div style="font-size: 13px; color: #4b5563;"><span style="font-weight: bold; color: #374151;">Lieu de retrait:</span> ${order.pickupLocation === 'salon_de_the' ? 'Salon de thé' : 'Point de vente Akouda'}</div>
+              <div style="font-size: 13px; color: #4b5563;"><span style="font-weight: bold; color: #374151;">Lieu:</span> ${order.pickupLocation === 'salon_de_the' ? 'Salon de thé' : 'Point de vente Akouda'}</div>
             ` : order.deliveryAddress ? `
-              <div style="font-size: 13px; color: #4b5563;"><span style="font-weight: bold; color: #374151;">Adresse de livraison:</span> ${order.deliveryAddress}</div>
+              <div style="font-size: 13px; color: #4b5563;"><span style="font-weight: bold; color: #374151;">Adresse:</span> ${order.deliveryAddress}</div>
             ` : ''}
           </div>
+
+          <!-- Titre Détails de la commande avant le tableau -->
+          <div style="font-size: 15px; font-weight: bold; margin-bottom: 8px; color: #1f2937; border-bottom: 2px solid #e5e7eb; padding-bottom: 4px;">Détails de la commande</div>
 
           <!-- Tableau des produits -->
           <table style="width: 100%; border-collapse: collapse; margin-bottom: 12px;">
@@ -595,12 +657,28 @@ export default function OrderDetailsPage() {
 
           <!-- Totaux à droite -->
           <div style="text-align: right; margin-top: 10px; font-size: 12px; line-height: 1.5;">
-            <div><strong>Sous-total:</strong> ${(order.total + (order.discount || 0)).toFixed(2)} TND</div>
             ${order.discount > 0 ? `<div style="color: #dc2626;"><strong>Remise:</strong> -${order.discount.toFixed(2)} TND</div>` : ''}
             <div style="font-size: 14px; border-top: 1px solid #000; padding-top: 3px; margin-top: 3px;"><strong>Total:</strong> ${order.total.toFixed(2)} TND</div>
             <div><strong>Avance:</strong> ${order.advance.toFixed(2)} TND</div>
             ${order.secondAdvance > 0 ? `<div><strong>2ème Avance:</strong> ${order.secondAdvance.toFixed(2)} TND</div>` : ''}
             <div style="font-size: 14px; font-weight: bold; color: #2563eb; margin-top: 3px;"><strong>Reste à payer:</strong> ${order.remaining.toFixed(2)} TND</div>
+          </div>
+
+          <!-- Total en lettres -->
+          <div style="margin-top: 16px; font-size: 13px; font-style: italic; color: #374151;">
+            <strong>Total en lettres:</strong> ${numberToWords(order.total)}
+          </div>
+
+          <!-- Signatures -->
+          <div style="margin-top: 30px; display: flex; justify-content: space-between; gap: 20px;">
+            <div style="flex: 1; text-align: center;">
+              <div style="border-top: 2px solid #000; padding-top: 10px; margin-top: 20px; font-weight: bold;">Signature du client</div>
+              <div style="margin-top: 80px;"></div>
+            </div>
+            <div style="flex: 1; text-align: center;">
+              <div style="border-top: 2px solid #000; padding-top: 10px; margin-top: 20px; font-weight: bold;">Signature du responsable qui a passé la commande</div>
+              <div style="margin-top: 80px;"></div>
+            </div>
           </div>
 
           <!-- Note importante -->

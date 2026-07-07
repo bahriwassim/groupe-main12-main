@@ -95,6 +95,11 @@ export interface Order {
   deliveryType?: 'pickup' | 'delivery';
   pickupLocation?: 'salon_de_the' | 'point_de_vente_akouda';
   deliveryAddress?: string;
+  clientName?: string;
+  clientPhone?: string;
+  clientPhone2?: string;
+  clientTaxId?: string;
+  clientAddress?: string;
 }
 
 // Nouveaux types pour la validation de production
