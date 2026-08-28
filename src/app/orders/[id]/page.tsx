@@ -86,6 +86,8 @@ const Invoice = ({ order, client, getProduct }: { order: any, client: any, getPr
                      {client && (
                         <CardContent className="text-sm space-y-1">
                             <p className="font-semibold text-base">{client.name}</p>
+                            <p>Téléphone: {client.phone || client.contact || 'N/A'}</p>
+                            {client.phone2 && <p>Téléphone 2: {client.phone2}</p>}
                             <p>Adresse: {client.address}</p>
                             <p>Contact: {client.contact}</p>
                             {client.taxId && <p>Matricule Fiscal: {client.taxId}</p>}
@@ -576,67 +578,92 @@ export default function OrderDetailsPage() {
         left: -9999px;
         width: 210mm;
         background: white;
-        padding: 20mm;
+        padding: 8mm 12mm 8mm 12mm;
         font-family: Arial, sans-serif;
         font-size: 12px;
         line-height: 1.4;
         color: black;
       `;
 
-      element.innerHTML = `
-        <div style="padding: 15px 20px; font-family: Arial, sans-serif; font-size: 12px; color: #000; max-width: 800px; margin: 0 auto;">
+      const singleCopyHTML = `
+        <div style="padding: 8px 12px; font-family: Arial, sans-serif; font-size: 11px; color: #000; max-width: 800px; margin: 0 auto;">
           <!-- Header avec logo et titre -->
-          <div style="text-align: center; margin-bottom: 12px;">
-            <div style="margin-bottom: 8px;">
-              <img src="/logo-essoukri.jpg" alt="ESSOUKRI - Artisans Pâtissiers depuis 1955" style="max-width: 180px; height: auto; margin: 0 auto;" />
+          <div style="text-align: center; margin-bottom: 6px;">
+            <div style="margin-bottom: 4px;">
+              <img src="/logo-essoukri.jpg" alt="ESSOUKRI - Artisans Pâtissiers depuis 1955" style="max-width: 140px; height: auto; margin: 0 auto;" />
             </div>
-            <h1 style="margin: 6px 0 0 0; font-size: 20px; color: #1f2937;">Bon de Commande</h1>
-            <p style="margin: 2px 0; font-size: 13px; color: #6b7280;">N° ${order.orderNumber}</p>
+            <h1 style="margin: 4px 0 0 0; font-size: 16px; color: #1f2937;">Bon de Commande</h1>
+            <p style="margin: 1px 0; font-size: 11px; color: #6b7280;">N° ${order.orderNumber}</p>
           </div>
 
           <!-- Infos commande et client sur la même ligne -->
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 18px;">
-            <div style="line-height: 1.8; padding: 12px; background-color: #fafafa; border-radius: 6px;">
-              <div style="font-size: 14px; font-weight: bold; margin-bottom: 8px; color: #1f2937; border-bottom: 2px solid #e5e7eb; padding-bottom: 4px;">Détails de la Commande</div>
-              <div style="font-size: 13px;"><span style="color: #6b7280;">Date de commande:</span> <strong style="color: #111827;">${format(order.orderDate, 'dd/MM/yyyy')}</strong></div>
-              <div style="font-size: 13px;"><span style="color: #6b7280;">Date de livraison:</span> <strong style="color: #111827;">${format(order.deliveryDate, 'dd/MM/yyyy')}</strong></div>
-              ${order.deliveryTime ? `<div style="font-size: 13px;"><span style="color: #6b7280;">Heure de livraison:</span> <strong style="color: #111827;">${order.deliveryTime}</strong></div>` : ''}
-              <div style="font-size: 13px;"><span style="color: #6b7280;">Statut:</span> <strong style="color: #059669;">${dbToLabel[order.status] || order.status}</strong></div>
-              <div style="font-size: 13px;"><span style="color: #6b7280;">Suivi par:</span> ${createdByName}</div>
-              <div style="font-size: 13px;"><span style="color: #6b7280;">Email:</span> ${createdByEmail}</div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 10px;">
+            <div style="line-height: 1.6; padding: 8px; background-color: #fafafa; border-radius: 4px;">
+              <div style="font-size: 12px; font-weight: bold; margin-bottom: 5px; color: #1f2937; border-bottom: 1px solid #e5e7eb; padding-bottom: 2px;">Détails de la Commande</div>
+              <div style="font-size: 11px;"><span style="color: #6b7280;">Date de commande:</span> <strong style="color: #111827;">${format(order.orderDate, 'dd/MM/yyyy')}</strong></div>
+              <div style="font-size: 11px;"><span style="color: #6b7280;">Statut:</span> <strong style="color: #059669;">${dbToLabel[order.status] || order.status}</strong></div>
+              <div style="font-size: 11px;"><span style="color: #6b7280;">Suivi par:</span> ${createdByName}</div>
+              <div style="font-size: 11px;"><span style="color: #6b7280;">Email:</span> ${createdByEmail}</div>
             </div>
-            <div style="line-height: 1.8; padding: 12px; background-color: #fafafa; border-radius: 6px;">
-              <div style="font-size: 14px; font-weight: bold; margin-bottom: 8px; color: #1f2937; border-bottom: 2px solid #e5e7eb; padding-bottom: 4px;">Client</div>
-              <div style="font-size: 15px; font-weight: bold; color: #111827;">${client?.name || order.clientName || 'N/A'}</div>
-              <div style="font-size: 13px;"><span style="color: #6b7280;">Téléphone:</span> ${client?.phone || order.clientPhone || client?.contact || 'N/A'}</div>
-              ${client?.phone2 || order.clientPhone2 ? `<div style="font-size: 13px;"><span style="color: #6b7280;">Téléphone 2:</span> ${client?.phone2 || order.clientPhone2 || ''}</div>` : ''}
-              <div style="font-size: 13px;"><span style="color: #6b7280;">Adresse:</span> ${client?.address || order.clientAddress || 'N/A'}</div>
+            <div style="line-height: 1.6; padding: 8px; background-color: #fafafa; border-radius: 4px;">
+              <div style="font-size: 12px; font-weight: bold; margin-bottom: 5px; color: #1f2937; border-bottom: 1px solid #e5e7eb; padding-bottom: 2px;">Client</div>
+              <div style="font-size: 13px; font-weight: bold; color: #111827; text-transform: uppercase;">${(client?.name || order.clientName || 'N/A').toUpperCase()}</div>
+              <div style="font-size: 11px;"><span style="color: #6b7280;">Téléphone:</span> ${client?.phone || order.clientPhone || client?.contact || 'N/A'}</div>
+              ${client?.phone2 || order.clientPhone2 ? `<div style="font-size: 11px;"><span style="color: #6b7280;">Téléphone 2:</span> ${client?.phone2 || order.clientPhone2 || ''}</div>` : ''}
+              <div style="font-size: 11px;"><span style="color: #6b7280;">Adresse:</span> ${client?.address || order.clientAddress || 'N/A'}</div>
             </div>
           </div>
 
           <!-- Lieux de réception -->
-          <div style="margin-bottom: 18px; padding: 15px; border: 2px solid #d1d5db; border-radius: 8px; background-color: #ffffff;">
-            <div style="font-size: 15px; font-weight: bold; margin-bottom: 10px; color: #1f2937; text-transform: uppercase; letter-spacing: 0.5px;">Lieux de réception</div>
-            <div style="font-size: 14px; margin-bottom: 6px;"><strong style="color: #111827; font-size: 15px;">${order.deliveryType === 'delivery' ? "Adresse de livraison" : 'Réception dans nos locaux'}</strong></div>
-            ${order.deliveryType === 'pickup' ? `
-              <div style="font-size: 13px; color: #4b5563;"><span style="font-weight: bold; color: #374151;">Lieu:</span> ${order.pickupLocation === 'salon_de_the' ? 'Salon de thé' : 'Point de vente Akouda'}</div>
-            ` : order.deliveryAddress ? `
-              <div style="font-size: 13px; color: #4b5563;"><span style="font-weight: bold; color: #374151;">Adresse:</span> ${order.deliveryAddress}</div>
-            ` : ''}
+          <div style="margin-bottom: 10px; padding: 10px; border: 2px solid #d1d5db; border-radius: 8px; background-color: #ffffff;">
+            <div style="font-size: 12px; font-weight: bold; margin-bottom: 8px; color: #1f2937; text-transform: uppercase; letter-spacing: 0.3px;">Lieux et Date de réception</div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+              <!-- Date et Heure -->
+              <div style="padding-right: 15px; border-right: 1px solid #e5e7eb;">
+                <div style="font-size: 11px; color: #6b7280; margin-bottom: 3px;">Date et Heure de livraison</div>
+                <div style="font-size: 13px; font-weight: bold; margin-bottom: 4px;">
+                  <span style="color: #111827;">Date:</span>
+                  <span style="color: #111827; margin-left: 4px;">${format(order.deliveryDate, 'dd/MM/yyyy')}</span>
+                </div>
+                <div style="font-size: 13px; font-weight: bold;">
+                  <span style="color: #111827;">Heure:</span>
+                  <span style="color: #111827; margin-left: 4px;">${order.deliveryTime || '-'}</span>
+                </div>
+              </div>
+              <!-- Adresse / Lieu -->
+              <div>
+                <div style="font-size: 11px; color: #6b7280; margin-bottom: 3px;">Adresse de livraison</div>
+                <div style="font-size: 12px; margin-bottom: 4px;">
+                  <span style="font-weight: bold; color: #111827;">Mode:</span>
+                  <span style="color: #111827; margin-left: 4px;">${order.deliveryType === 'delivery' ? "Livraison à domicile" : 'Retrait sur place'}</span>
+                </div>
+                <div style="font-size: 12px;">
+                  <span style="font-weight: bold; color: #111827;">
+                    ${order.deliveryType === 'delivery' ? 'Adresse:' : 'Lieu:'}
+                  </span>
+                  <span style="color: #111827; margin-left: 4px;">
+                    ${order.deliveryType === 'pickup' 
+                      ? (order.pickupLocation === 'salon_de_the' ? 'Salon de thé' : 'Point de vente Akouda')
+                      : (order.deliveryAddress || client?.address || order.clientAddress || 'N/A')
+                    }
+                  </span>
+                </div>
+              </div>
+            </div>
           </div>
 
           <!-- Titre Détails de la commande avant le tableau -->
-          <div style="font-size: 15px; font-weight: bold; margin-bottom: 8px; color: #1f2937; border-bottom: 2px solid #e5e7eb; padding-bottom: 4px;">Détails de la commande</div>
+          <div style="font-size: 12px; font-weight: bold; margin-bottom: 5px; color: #1f2937; border-bottom: 1px solid #e5e7eb; padding-bottom: 2px;">Détails de la commande</div>
 
           <!-- Tableau des produits -->
-          <table style="width: 100%; border-collapse: collapse; margin-bottom: 12px;">
+          <table style="width: 100%; border-collapse: collapse; margin-bottom: 8px;">
             <thead>
               <tr style="background-color: #f3f4f6;">
-                <th style="border: 1px solid #ddd; padding: 5px; text-align: left; font-size: 11px;">Produit</th>
-                <th style="border: 1px solid #ddd; padding: 5px; text-align: left; font-size: 11px;">Description</th>
-                <th style="border: 1px solid #ddd; padding: 5px; text-align: center; font-size: 11px;">Quantité</th>
-                <th style="border: 1px solid #ddd; padding: 5px; text-align: right; font-size: 11px;">Prix Unitaire</th>
-                <th style="border: 1px solid #ddd; padding: 5px; text-align: right; font-size: 11px;">Total</th>
+                <th style="border: 1px solid #ddd; padding: 4px; text-align: left; font-size: 10px;">Produit</th>
+                <th style="border: 1px solid #ddd; padding: 4px; text-align: left; font-size: 10px;">Description</th>
+                <th style="border: 1px solid #ddd; padding: 4px; text-align: center; font-size: 10px;">Qtée</th>
+                <th style="border: 1px solid #ddd; padding: 4px; text-align: right; font-size: 10px;">Prix Unit.</th>
+                <th style="border: 1px solid #ddd; padding: 4px; text-align: right; font-size: 10px;">Total</th>
               </tr>
             </thead>
             <tbody>
@@ -644,11 +671,11 @@ export default function OrderDetailsPage() {
                 const product = getProduct(item.productId);
                 return `
                   <tr>
-                    <td style="border: 1px solid #ddd; padding: 5px; font-size: 11px;">${product?.name || item.productId}</td>
-                    <td style="border: 1px solid #ddd; padding: 5px; font-size: 11px;">${item.description || '-'}</td>
-                    <td style="border: 1px solid #ddd; padding: 5px; text-align: center; font-size: 11px;">${item.quantity} ${product?.unit || ''}</td>
-                    <td style="border: 1px solid #ddd; padding: 5px; text-align: right; font-size: 11px;">${item.unitPrice.toFixed(2)} TND</td>
-                    <td style="border: 1px solid #ddd; padding: 5px; text-align: right; font-size: 11px;">${item.total.toFixed(2)} TND</td>
+                    <td style="border: 1px solid #ddd; padding: 4px; font-size: 10px;">${product?.name || item.productId}</td>
+                    <td style="border: 1px solid #ddd; padding: 4px; font-size: 10px;">${item.description || '-'}</td>
+                    <td style="border: 1px solid #ddd; padding: 4px; text-align: center; font-size: 10px;">${item.quantity} ${product?.unit || ''}</td>
+                    <td style="border: 1px solid #ddd; padding: 4px; text-align: right; font-size: 10px;">${item.unitPrice.toFixed(2)} TND</td>
+                    <td style="border: 1px solid #ddd; padding: 4px; text-align: right; font-size: 10px;">${item.total.toFixed(2)} TND</td>
                   </tr>
                 `;
               }).join('')}
@@ -656,46 +683,46 @@ export default function OrderDetailsPage() {
           </table>
 
           <!-- Totaux à droite -->
-          <div style="text-align: right; margin-top: 10px; font-size: 12px; line-height: 1.5;">
+          <div style="text-align: right; margin-top: 6px; font-size: 11px; line-height: 1.4;">
             ${order.discount > 0 ? `<div style="color: #dc2626;"><strong>Remise:</strong> -${order.discount.toFixed(2)} TND</div>` : ''}
-            <div style="font-size: 14px; border-top: 1px solid #000; padding-top: 3px; margin-top: 3px;"><strong>Total:</strong> ${order.total.toFixed(2)} TND</div>
+            <div style="font-size: 12px; border-top: 1px solid #000; padding-top: 2px; margin-top: 2px;"><strong>Total:</strong> ${order.total.toFixed(2)} TND</div>
             <div><strong>Avance:</strong> ${order.advance.toFixed(2)} TND</div>
             ${order.secondAdvance > 0 ? `<div><strong>2ème Avance:</strong> ${order.secondAdvance.toFixed(2)} TND</div>` : ''}
-            <div style="font-size: 14px; font-weight: bold; color: #2563eb; margin-top: 3px;"><strong>Reste à payer:</strong> ${order.remaining.toFixed(2)} TND</div>
+            <div style="font-size: 12px; font-weight: bold; color: #2563eb; margin-top: 2px;"><strong>Reste à payer:</strong> ${order.remaining.toFixed(2)} TND</div>
           </div>
 
           <!-- Total en lettres -->
-          <div style="margin-top: 16px; font-size: 13px; font-style: italic; color: #374151;">
+          <div style="margin-top: 8px; font-size: 11px; font-style: italic; color: #374151;">
             <strong>Total en lettres:</strong> ${numberToWords(order.total)}
           </div>
 
           <!-- Signatures -->
-          <div style="margin-top: 30px; display: flex; justify-content: space-between; gap: 20px;">
+          <div style="margin-top: 14px; display: flex; justify-content: space-between; gap: 12px;">
             <div style="flex: 1; text-align: center;">
-              <div style="border-top: 2px solid #000; padding-top: 10px; margin-top: 20px; font-weight: bold;">Signature du client</div>
-              <div style="margin-top: 80px;"></div>
+              <div style="border-top: 1px solid #000; padding-top: 5px; margin-top: 10px; font-weight: bold; font-size: 10px;">Signature du client</div>
+              <div style="margin-top: 45px;"></div>
             </div>
             <div style="flex: 1; text-align: center;">
-              <div style="border-top: 2px solid #000; padding-top: 10px; margin-top: 20px; font-weight: bold;">Signature du responsable qui a passé la commande</div>
-              <div style="margin-top: 80px;"></div>
+              <div style="border-top: 1px solid #000; padding-top: 5px; margin-top: 10px; font-weight: bold; font-size: 10px;">Signature du responsable</div>
+              <div style="margin-top: 45px;"></div>
             </div>
           </div>
 
           <!-- Note importante -->
-          <div style="margin-top: 18px; padding: 10px; border: 1px solid #e5e7eb; border-radius: 6px; background-color: #f9fafb;">
-            <p style="margin: 0; font-size: 11px; color: #374151; line-height: 1.4;">
-              <strong>Important:</strong> Veuillez contrôler votre commande, tant en qualité qu'en quantité, avant sa réception. Assurez-vous que celle-ci est conforme à votre demande. Toute réclamation formulée après la livraison ne pourra être prise en considération.
+          <div style="margin-top: 8px; padding: 6px; border: 1px solid #e5e7eb; border-radius: 4px; background-color: #f9fafb;">
+            <p style="margin: 0; font-size: 9px; color: #374151; line-height: 1.3;">
+              <strong>Important:</strong> Veuillez contrôler votre commande, tant en qualité qu'en quantité, avant sa réception. Toute réclamation après livraison ne sera pas acceptée.
             </p>
           </div>
 
           <!-- Footer -->
-          <div style="margin-top: 15px; text-align: center; font-size: 9px; color: #666;">
-            <p>Merci de votre confiance - Essoukri Pâtisserie</p>
-            <p>Ce document a été généré automatiquement le ${new Date().toLocaleDateString('fr-FR')}</p>
+          <div style="margin-top: 6px; text-align: center; font-size: 8px; color: #666;">
+            <p>Merci de votre confiance - Essoukri Pâtisserie - Généré le ${new Date().toLocaleDateString('fr-FR')}</p>
           </div>
         </div>
       `;
 
+      element.innerHTML = singleCopyHTML;
       document.body.appendChild(element);
 
       const canvas = await html2canvas(element, {
@@ -711,20 +738,23 @@ export default function OrderDetailsPage() {
       const pdf = new jsPDF('p', 'mm', 'a4');
 
       const imgWidth = 210;
-      const pageHeight = 295;
+      const pageHeight = 297;
       const imgHeight = (canvas.height * imgWidth) / canvas.width;
-      let heightLeft = imgHeight;
 
-      let position = 0;
-
-      pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
-      heightLeft -= pageHeight;
-
-      while (heightLeft >= 0) {
-        position = heightLeft - imgHeight;
-        pdf.addPage();
+      for (let copy = 0; copy < 3; copy++) {
+        if (copy > 0) {
+          pdf.addPage();
+        }
+        let position = 0;
+        let heightLeft = imgHeight;
         pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
         heightLeft -= pageHeight;
+        while (heightLeft >= 0) {
+          position = heightLeft - imgHeight;
+          pdf.addPage();
+          pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+          heightLeft -= pageHeight;
+        }
       }
 
       if (shouldPrint) {
@@ -734,7 +764,7 @@ export default function OrderDetailsPage() {
         pdf.save(`BC-${order.orderNumber}.pdf`);
         toast({
           title: "PDF généré",
-          description: `Le bon de commande ${order.orderNumber} a été téléchargé en PDF`,
+          description: `Le bon de commande ${order.orderNumber} a été téléchargé en PDF (3 exemplaires)`,
         });
       }
 
@@ -1188,6 +1218,16 @@ export default function OrderDetailsPage() {
               <CardContent className="space-y-2">
                 <div className="font-semibold text-base">{client.name}</div>
                 <div className="space-y-1 text-sm">
+                  <div className="flex items-center gap-2">
+                    <span className="text-muted-foreground min-w-[60px]">Téléphone:</span>
+                    <span>{client.phone || client.contact}</span>
+                  </div>
+                  {client.phone2 && (
+                    <div className="flex items-center gap-2">
+                      <span className="text-muted-foreground min-w-[60px]">Téléphone 2:</span>
+                      <span>{client.phone2}</span>
+                    </div>
+                  )}
                   <div className="flex items-start gap-2">
                     <span className="text-muted-foreground min-w-[60px]">Adresse:</span>
                     <span className="flex-1">{client.address}</span>

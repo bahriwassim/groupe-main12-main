@@ -801,15 +801,6 @@ export default function OrderForm() {
             <div className="space-y-4">
               {fields.map((field, index) => {
                 const product = getProduct(field.productId);
-                // Handle unit price change and recalculate total
-                const handleUnitPriceChange = (newPrice: number) => {
-                  const currentQty = form.getValues(`items.${index}.quantity`) || 1;
-                  update(index, {
-                    ...form.getValues(`items.${index}`),
-                    unitPrice: newPrice,
-                    total: newPrice * currentQty,
-                  });
-                };
                 return (
                   <div key={field.id} className="flex flex-col gap-4 p-4 border rounded-lg bg-muted/30">
                     <div className="flex gap-4 items-start">
@@ -845,13 +836,13 @@ export default function OrderForm() {
                               {...form.register(`items.${index}.quantity`, {
                                 valueAsNumber: true,
                                 onChange: (e) => {
-                                  const newQty = parseFloat(e.target.value) || 1;
-                                  const currentUnitPrice = form.getValues(`items.${index}.unitPrice`);
-                                  update(index, {
-                                    ...form.getValues(`items.${index}`),
-                                    quantity: newQty,
-                                    total: currentUnitPrice * newQty,
-                                  });
+                                  const raw = e.target.value;
+                                  if (raw === '' || raw === '-') return;
+                                  const newQty = parseFloat(raw);
+                                  if (Number.isNaN(newQty)) return;
+                                  const currentUnitPrice = form.getValues(`items.${index}.unitPrice`) ?? 0;
+                                  form.setValue(`items.${index}.quantity`, newQty, { shouldDirty: true });
+                                  form.setValue(`items.${index}.total`, (currentUnitPrice || 0) * newQty, { shouldDirty: true, shouldValidate: false });
                                 }
                               })}
                             />
@@ -866,8 +857,18 @@ export default function OrderForm() {
                               type="number"
                               min="0"
                               step="0.01"
-                              value={field.unitPrice}
-                              onChange={(e) => handleUnitPriceChange(parseFloat(e.target.value) || 0)}
+                              {...form.register(`items.${index}.unitPrice`, {
+                                valueAsNumber: true,
+                                onChange: (e) => {
+                                  const raw = e.target.value;
+                                  if (raw === '' || raw === '-') return;
+                                  const newPrice = parseFloat(raw);
+                                  if (Number.isNaN(newPrice)) return;
+                                  const currentQty = form.getValues(`items.${index}.quantity`) || 1;
+                                  form.setValue(`items.${index}.unitPrice`, newPrice, { shouldDirty: true });
+                                  form.setValue(`items.${index}.total`, currentQty * newPrice, { shouldDirty: true, shouldValidate: false });
+                                }
+                              })}
                             />
                           </div>
                           <span className="text-sm pb-2 text-muted-foreground">TND</span>
